@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261220-2239">
+<meta name="piano-tools-version" content="20261220-2303">
 <title>Piano</title>
 <style>
   :root {
@@ -356,7 +356,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261220-2239</span></footer>
+<footer class="ver">Version <span id="ver">20261220-2303</span></footer>
 
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
 
@@ -369,11 +369,12 @@
   </form>
 </dialog>
 <dialog id="rhyDlg" class="dlg">
-  <form method="dialog">
+  <form method="dialog" id="rhyForm" novalidate>
     <h3>Tempo and meter</h3>
     <div class="hint" id="rhyGuess"></div>
     <div class="lbl">Tempo (beats per minute)</div>
-    <div class="rhyTempo"><button type="button" id="rhyHalf" class="soft">÷2</button><input type="number" id="rhyBpm" min="20" max="400" step="0.1" aria-label="Tempo"><button type="button" id="rhyDouble" class="soft">×2</button></div>
+    <div class="rhyTempo"><button type="button" id="rhyHalf" class="soft">÷2</button><input type="number" id="rhyBpm" min="20" max="400" step="any" inputmode="decimal" aria-label="Tempo" aria-describedby="rhyMsg"><button type="button" id="rhyDouble" class="soft">×2</button></div>
+    <div id="rhyMsg" class="status bad" role="alert" aria-live="assertive"></div>
     <div class="lbl">Meter</div>
     <select id="rhyMeter" aria-label="Meter"><option value="">Auto</option><option>2/4</option><option>3/4</option><option>4/4</option><option>6/8</option></select>
     <label class="check"><input type="checkbox" id="rhyBar1"> Bar 1 starts at the play position (<span id="rhyBar1At">0:00</span>)</label>
@@ -787,6 +788,17 @@ function slotColumns(cols, times, tol = 45) {
   }
   return out;
 }
+// The Rhythm… tempo field: any decimal from 20 to 400, or empty for the estimated tempo.
+// Returns { ok, bpm (null when empty), msg }. bpmText shows a tempo rounded to 0.1.
+function parseBpm(text) {
+  const s = String(text == null ? '' : text).trim().replace(',', '.');
+  if (!s) return { ok: true, bpm: null, msg: '' };
+  const b = Number(s);
+  if (!Number.isFinite(b)) return { ok: false, bpm: null, msg: 'Type a tempo as a number, for example 66.7.' };
+  if (b < 20 || b > 400) return { ok: false, bpm: null, msg: 'The tempo must be from 20 to 400 BPM. You typed ' + s + '.' };
+  return { ok: true, bpm: b, msg: '' };
+}
+const bpmText = b => String(Math.round(b * 10) / 10);
 // Note-name labels: keep a label only when it does not touch the label before it.
 // items = [{ x, w }] in x order. Returns one boolean per item.
 function labelPlan(items, pad = 1.5) {
@@ -796,7 +808,7 @@ function labelPlan(items, pad = 1.5) {
 // Staff scale: 1.15 px per unit, smaller when the staff must fit a short view (landscape).
 const staffScale = (heightUnits, maxPx) => Math.max(0.6, Math.min(1.15, maxPx > 0 ? maxPx / heightUnits : 1.15));
 
-if (typeof module !== 'undefined') module.exports = { slotColumns, METRO_METERS, clampBpm, clickMs, clickLevel, tapTempo, rhythmOptions, glyphOf, valueTimes, xAtTime, labelPlan, staffScale, stripWindow, stripTime, stripPitch, parseRoute, migrateFolders, DEFAULT_FOLDER, DEFAULT_SETTINGS, ZOOMS, loadSettings, sheetRows, toBase64, notesText, midiFromNotesText, staffInfo, noteName, pitchName, addNote, releaseNote, pedalUp, applyMidi, columnsFromEvents, viewAt, layout, barOf, GEO,
+if (typeof module !== 'undefined') module.exports = { parseBpm, bpmText, slotColumns, METRO_METERS, clampBpm, clickMs, clickLevel, tapTempo, rhythmOptions, glyphOf, valueTimes, xAtTime, labelPlan, staffScale, stripWindow, stripTime, stripPitch, parseRoute, migrateFolders, DEFAULT_FOLDER, DEFAULT_SETTINGS, ZOOMS, loadSettings, sheetRows, toBase64, notesText, midiFromNotesText, staffInfo, noteName, pitchName, addNote, releaseNote, pedalUp, applyMidi, columnsFromEvents, viewAt, layout, barOf, GEO,
   PPQ, TEMPO_US, vlq, msToTicks, closeHanging, buildTimeline, buildMidiFile, countNotes, formatTime, extForMime,
   fileStem, defaultName, safeName, stemFor, sessionMsFromAudio, audioSecFromSession, lowerBound, isShareable, pickShareable };
 // CORE-END
@@ -1885,7 +1897,8 @@ function analyzeRhythm() {
 $('rhythmBtn').onclick = () => {
   const s = player.s, r = player.rhythm; if (!s) return;
   const v = s.rhythmOverride || {};
-  $('rhyBpm').value = r && r.tempo ? Math.round(r.tempo.bpm * 10) / 10 : '';
+  $('rhyBpm').value = r && r.tempo ? bpmText(r.tempo.bpm) : '';
+  $('rhyMsg').textContent = '';
   $('rhyMeter').value = v.meter || '';
   $('rhyBar1').checked = v.firstDownbeatMs != null;
   $('rhyBar1At').textContent = formatTime(v.firstDownbeatMs != null && !player.T ? v.firstDownbeatMs : player.T);
@@ -1894,8 +1907,15 @@ $('rhythmBtn').onclick = () => {
   $('rhyDlg').returnValue = '';
   $('rhyDlg').showModal();
 };
-$('rhyHalf').onclick = () => { $('rhyBpm').value = Math.round(Number($('rhyBpm').value) / 2 * 10) / 10; };
-$('rhyDouble').onclick = () => { $('rhyBpm').value = Math.round(Number($('rhyBpm').value) * 2 * 10) / 10; };
+$('rhyHalf').onclick = () => { const p = parseBpm($('rhyBpm').value); if (p.bpm) $('rhyBpm').value = bpmText(p.bpm / 2); };
+$('rhyDouble').onclick = () => { const p = parseBpm($('rhyBpm').value); if (p.bpm) $('rhyBpm').value = bpmText(p.bpm * 2); };
+$('rhyBpm').oninput = () => { $('rhyMsg').textContent = ''; };
+// The form has novalidate: the page checks the tempo itself, and a bad value keeps the dialog open with a message.
+$('rhyForm').addEventListener('submit', e => {
+  if (!e.submitter || e.submitter.value !== 'ok') return;
+  const p = parseBpm($('rhyBpm').value);
+  if (!p.ok) { e.preventDefault(); $('rhyMsg').textContent = p.msg; $('rhyBpm').focus(); }
+});
 // Bar 1 at the play position snaps to the nearest key press within 300 ms.
 function snapToNote(T) {
   let best = T, d = 300;
@@ -1906,8 +1926,8 @@ $('rhyDlg').onclose = async () => {
   const s = player.s, how = $('rhyDlg').returnValue; if (!s || (how !== 'ok' && how !== 'auto')) return;
   if (how === 'auto') delete s.rhythmOverride;
   else {
-    const old = s.rhythmOverride || {}, bpm = Number($('rhyBpm').value);
-    s.rhythmOverride = { bpm: bpm >= 20 && bpm <= 400 ? bpm : null, meter: $('rhyMeter').value || null,
+    const old = s.rhythmOverride || {}, bpm = parseBpm($('rhyBpm').value).bpm;
+    s.rhythmOverride = { bpm, meter: $('rhyMeter').value || null,
       firstDownbeatMs: $('rhyBar1').checked ? (old.firstDownbeatMs != null && !player.T ? old.firstDownbeatMs : snapToNote(player.T)) : null, force: $('rhyForce').checked };
   }
   try { await dbPut(s); } catch (err) { say($('playStatus'), false, 'Could not save the rhythm setting: ' + err.message); }

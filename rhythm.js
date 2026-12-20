@@ -442,21 +442,37 @@
 
     // durations per hand. Value = the gap to the next onset in the same hand when the key is held
     // for at least half of it (or the gap is 1 beat or less); else the held length plus a rest.
+    // Exception: a clearly released note (held value is one plain value, the silence is at least an eighth,
+    // and the hold fits the held value better than the gap) keeps its held value plus a rest.
     // A key held past the next onset (by more than half a beat) keeps its held length (a second voice).
     // Articulation: how much of a short gap (1 beat or less) the player holds the key, as a median.
+    // When even the upper quartile is short, the player is detached. Else holds under 60% of the gap
+    // are left out: they are notes followed by a rest, not detached playing.
     // A detached (staccato) player holds less; scale the held length by it before the rest rule.
     const ratios = [];
     for (const hand of ['right', 'left']) {
       const qs = Array.from(new Set(notes.filter(n => n.hand === hand).map(n => n.q))).sort((a, b) => a - b);
       for (const n of notes) if (n.hand === hand) { const nx = qs.find(x => x > n.q + 1e-9); if (nx != null && nx - n.q <= 1 + 1e-9) ratios.push((posOf(beats, n.release) - n.q) / (nx - n.q)); }
     }
-    const artic = ratios.length >= 8 ? clamp(median(ratios) / 0.88, 0.3, 1) : 1;
+    ratios.sort((a, b) => a - b);
+    const upper = ratios.length >= 8 ? ratios[Math.floor(0.75 * (ratios.length - 1))] / 0.88 : 1;
+    const detached = upper < 0.8;
+    const legatoRatios = ratios.filter(r => r >= 0.6);
+    const artic = ratios.length >= 8 ? clamp(median(detached || !legatoRatios.length ? ratios : legatoRatios) / 0.88, 0.3, 1) : 1;
+    const eighth = 0.5 / M.beatQuarters, fit = f => Math.abs(Math.log(f / 0.88));
     res.meter.articulation = r3(artic);
     const rests = [];
     for (const hand of ['right', 'left']) {
       const hn = notes.filter(n => n.hand === hand);
       const onsets = Array.from(new Set(hn.map(n => n.q))).sort((a, b) => a - b);
       let soundingTo = -Infinity;
+      // the rest reading must fit the hold better than the full reading; actual onset times, so that
+      // onset jitter does not shorten the hold
+      const restFits = (n, nq, held) => {
+        const x0 = posOf(beats, n.start), h = (posOf(beats, n.release) - x0) / artic;
+        const gap = Math.min(...hn.filter(m => m.q === nq).map(m => posOf(beats, m.start))) - x0;
+        return fit(h / held) < fit(h / gap);
+      };
       onsets.forEach((q, idx) => {
         const next = onsets[idx + 1];
         const chord = hn.filter(n => n.q === q);
@@ -471,6 +487,8 @@
           else {
             const ioi = next - q;
             if (rawHeld > ioi + 0.5) dur = held;
+            // shortcut: only for a player who is not detached overall; a staccato player keeps the old rule
+            else if (!detached && held <= ioi - eighth + 1e-9 && NAMES[Math.round(held * M.beatQuarters * 12)] && restFits(n, next, held)) dur = held;
             else if (ioi <= 1 + 1e-9 || ioi - rawHeld < Math.max(0.45, 0.25 * ioi) || held >= ioi) dur = ioi;
             else dur = held;
           }
