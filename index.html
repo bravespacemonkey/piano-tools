@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261220-2157">
+<meta name="piano-tools-version" content="20261220-2220">
 <title>Piano</title>
 <style>
   :root {
@@ -144,6 +144,49 @@
   .sheet { margin-bottom:0; border-radius:18px 18px 0 0; width:min(100vw, 520px); max-width:100vw; }
   .actList { display:grid; gap:8px; }
   .actList button { width:100%; text-align:left; }
+  /* ---- Round 6: metronome, rhythm row, checks, practice log, landscape ---- */
+  .metroTop { display:grid; grid-template-columns:64px minmax(0, 1fr) 64px; gap:8px; align-items:center; }
+  .metroTempo { min-width:0; }
+  .metroGo { width:64px; height:64px; border-radius:50%; font-size:24px; padding:0; }
+  .metroGo.on { background:var(--rec); color:#fff; }
+  .metroTempo .step { width:100%; justify-content:space-between; }
+  .metroTempo input[type=number] { width:3.4em; min-width:0; text-align:center; font-size:22px; font-weight:700; background:transparent; color:var(--fg); border:0; min-height:44px; }
+  .tap { height:64px; border-radius:16px; }
+  #metroBtn.on { background:var(--accent); color:var(--on-accent); }
+  .beats { display:flex; gap:8px; justify-content:center; margin:8px 0 2px; }
+  .beats i { width:16px; height:16px; border-radius:50%; background:var(--surface2); border:1px solid var(--line); }
+  .beats i.acc { width:20px; height:20px; }
+  .beats i.on { background:var(--accent); border-color:var(--accent); }
+  .beats i.on.acc { background:var(--rec); border-color:var(--rec); }
+  .seg.four { grid-template-columns:repeat(4, 1fr); }
+  .rhyRow { display:flex; align-items:center; gap:8px; margin-top:8px; }
+  .rhyRow .hint { margin:0 auto 0 2px; }
+  .rhyTempo { display:grid; grid-template-columns:64px 1fr 64px; gap:8px; }
+  .rhyTempo input { min-height:48px; border-radius:12px; border:1px solid var(--line); background:var(--surface2); color:var(--fg); text-align:center; font-size:18px; }
+  .checkBox { margin-top:8px; padding:10px; border-radius:12px; background:var(--surface2); font-size:14px; }
+  .checkBox .verdict { font-weight:600; margin-bottom:6px; }
+  .checkBox table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  .checkBox td, .checkBox th { padding:3px 4px; text-align:left; border-bottom:1px solid var(--line); font-weight:400; }
+  .checkBox th { color:var(--muted); font-size:12px; }
+  .logStats { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; text-align:center; font-variant-numeric:tabular-nums; }
+  .logStats div { background:var(--surface2); border-radius:12px; padding:10px 4px; }
+  .logStats b { display:block; font-size:24px; } .logStats span { font-size:13px; color:var(--muted); }
+  .logDays { display:flex; align-items:flex-end; gap:3px; height:120px; overflow-x:auto; padding-bottom:18px; position:relative; }
+  .logDays .d { flex:0 0 18px; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; height:100%; position:relative; }
+  .logDays .d i { display:block; width:14px; background:var(--accent); border-radius:4px 4px 0 0; min-height:2px; }
+  .logDays .d.zero i { background:var(--line); }
+  .logDays .d span { position:absolute; bottom:-17px; font-size:10px; color:var(--muted); }
+  .tline { padding:8px 2px; border-bottom:1px solid var(--line); }
+  .tline .nm { font-weight:600; } .tline .pts { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  /* Landscape phone: the staff card fits the view (JS scales the staff), and the floating button moves to the right edge, outside the content column. */
+  @media (orientation:landscape) and (max-height:560px) {
+    :root { --fab-size:64px; }
+    body { padding-right:calc(var(--fab-size) + 22px + env(safe-area-inset-right)); padding-bottom:calc(16px + env(safe-area-inset-bottom)); }
+    .fab { left:auto; right:calc(10px + env(safe-area-inset-right)); top:50%; bottom:auto; transform:translateY(-50%); font-size:11px; }
+    .staffHead { min-height:32px; padding-bottom:2px; }
+    .strip { height:36px; margin-top:4px; }
+    body.recording .staffCard .tools { display:none; }
+  }
 </style>
 </head>
 <body>
@@ -156,6 +199,7 @@
 <nav id="menu" class="menu" hidden aria-label="Screens">
   <a href="#/" data-screen="main"><span class="mi">♪</span>Play and record</a>
   <a href="#/sessions" data-screen="sessions"><span class="mi">▤</span>Sessions</a>
+  <a href="#/log" data-screen="log"><span class="mi">▦</span>Practice log</a>
   <a href="#/settings" data-screen="settings"><span class="mi">⚙</span>Settings</a>
 </nav>
 
@@ -168,9 +212,30 @@
   </div>
   <div class="tools">
     <span class="legend"><span class="rh">● Right</span><span class="lh">● Left</span><span>▬ held · ▭ pedal</span></span>
+    <button id="metroBtn" class="soft" aria-expanded="false" aria-controls="metroCard">♩ Metronome</button>
     <button id="liveBtn" class="soft" hidden>Back to live</button>
     <button id="clearBtn" class="soft">Clear</button>
   </div>
+</section>
+
+<section class="card" id="metroCard" hidden aria-label="Metronome">
+  <div class="metroTop">
+    <button id="metroGo" class="metroGo" aria-label="Start the metronome">▶</button>
+    <div class="metroTempo">
+      <div class="step"><button id="bpmDown" aria-label="Slower">−</button><input type="number" id="bpmIn" min="40" max="208" value="100" aria-label="Tempo in beats per minute"><button id="bpmUp" aria-label="Faster">+</button></div>
+      <input type="range" id="bpmRange" min="40" max="208" value="100" aria-label="Tempo">
+    </div>
+    <button id="tapBtn" class="soft tap" aria-label="Tap the tempo">Tap</button>
+  </div>
+  <div class="beats" id="beatDots" aria-hidden="true"></div>
+  <div class="seg four" id="meterSeg" role="group" aria-label="Beats per bar">
+    <button data-meter="2/4" aria-pressed="false">2/4</button><button data-meter="3/4" aria-pressed="false">3/4</button><button data-meter="4/4" aria-pressed="true">4/4</button><button data-meter="6/8" aria-pressed="false">6/8</button>
+  </div>
+  <label class="check"><input type="checkbox" id="accentChk" checked> Accent on beat 1</label>
+  <label class="check"><input type="checkbox" id="countInChk"> One bar count-in before a recording</label>
+  <label class="check"><input type="checkbox" id="clickSoundChk" checked> Click on the phone sound</label>
+  <label class="check"><input type="checkbox" id="clickMidiChk"> Click on the keyboard (MIDI drum, channel 10)</label>
+  <div class="hint">In 6/8 the tempo is the dotted quarter, and the metronome clicks every eighth.</div>
 </section>
 
 <div class="cols">
@@ -187,12 +252,18 @@
     <button data-src="kbd" aria-pressed="false">Keyboard</button>
   </div>
   <div class="hint" id="routeHint">With the cable in, the sound plays on the keyboard. Unplug the cable to hear it on the phone.</div>
+  <div class="rhyRow"><div id="rhythmInfo" class="hint"></div><button id="rhythmBtn" class="soft small" aria-label="Adjust tempo and meter">Rhythm…</button></div>
+  <div class="seg two" id="viewSeg" role="group" aria-label="Session view">
+    <button data-view="timing" aria-pressed="false">Timing check</button><button data-view="even" aria-pressed="false">Evenness</button>
+  </div>
+  <div id="checkBox" class="checkBox" hidden></div>
   <div id="playStatus" class="status muted"></div>
   <div class="actions">
     <button id="shareBtn" class="full">Share</button>
     <button id="saveMid" class="soft">Save notes (.mid)</button>
     <button id="saveSnd" class="soft">Save sound</button>
     <button id="saveJson" class="soft">Save data (.json)</button>
+    <button id="saveXml" class="soft">Save MusicXML</button>
     <button id="delBtn" class="danger">Delete</button>
   </div>
 </section>
@@ -224,6 +295,23 @@
       <button id="delFolderBtn" class="danger small" aria-label="Delete this folder">Delete</button></div>
     <div id="list"><div class="muted">No sessions yet.</div></div>
     <div id="listStatus" class="status muted"></div>
+  </section>
+</main>
+
+<main id="scrLog" data-screen="log" hidden>
+  <section class="card">
+    <h2>Practice</h2>
+    <div class="logStats" id="logStats"></div>
+  </section>
+  <section class="card">
+    <h2>Minutes per day</h2>
+    <div id="logDays" class="logDays"></div>
+    <div class="hint" id="logDaysHint"></div>
+  </section>
+  <section class="card">
+    <h2>Tempo per piece</h2>
+    <div id="logTempo"></div>
+    <div class="hint">One line per session name. The tempo comes from the metronome when it ran, else from the rhythm check (good or fair timing only).</div>
   </section>
 </main>
 
@@ -268,7 +356,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261220-2157</span></footer>
+<footer class="ver">Version <span id="ver">20261220-2220</span></footer>
 
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
 
@@ -278,6 +366,19 @@
     <input type="text" id="askInput" maxlength="60" autocomplete="off" aria-label="Name">
     <select id="askSelect" hidden aria-label="Folder"></select>
     <div class="dlgBtns"><button value="ok" id="askOk">Save</button><button value="cancel" class="soft" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
+<dialog id="rhyDlg" class="dlg">
+  <form method="dialog">
+    <h3>Tempo and meter</h3>
+    <div class="hint" id="rhyGuess"></div>
+    <div class="lbl">Tempo (beats per minute)</div>
+    <div class="rhyTempo"><button type="button" id="rhyHalf" class="soft">÷2</button><input type="number" id="rhyBpm" min="20" max="400" step="0.1" aria-label="Tempo"><button type="button" id="rhyDouble" class="soft">×2</button></div>
+    <div class="lbl">Meter</div>
+    <select id="rhyMeter" aria-label="Meter"><option value="">Auto</option><option>2/4</option><option>3/4</option><option>4/4</option><option>6/8</option></select>
+    <label class="check"><input type="checkbox" id="rhyBar1"> Bar 1 starts at the play position (<span id="rhyBar1At">0:00</span>)</label>
+    <label class="check"><input type="checkbox" id="rhyForce"> Show the rhythm also when the timing is loose</label>
+    <div class="dlgBtns"><button value="ok">Apply</button><button value="auto" class="soft">Auto</button><button value="cancel" class="soft">Cancel</button></div>
   </form>
 </dialog>
 <dialog id="actDlg" class="dlg sheet">
@@ -294,6 +395,9 @@
 </dialog>
 
 
+<script src="rhythm.js"></script>
+<script src="analysis.js"></script>
+<script src="musicxml.js"></script>
 <script id="core">
 // CORE-BEGIN: pure logic, no DOM. app.test.js runs this block in node.
 // ---- Note names and staff placement ----
@@ -590,6 +694,7 @@ function parseRoute(hash) {
   const parts = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   if (parts[0] === 'sessions') return { screen: 'sessions', folder: parts[1] || null };
   if (parts[0] === 'settings') return { screen: 'settings' };
+  if (parts[0] === 'log') return { screen: 'log' };
   return { screen: 'main' };
 }
 
@@ -616,7 +721,70 @@ function loadSettings(text) {
   return out;
 }
 
-if (typeof module !== 'undefined') module.exports = { stripWindow, stripTime, stripPitch, parseRoute, migrateFolders, DEFAULT_FOLDER, DEFAULT_SETTINGS, ZOOMS, loadSettings, sheetRows, toBase64, notesText, midiFromNotesText, staffInfo, noteName, pitchName, addNote, releaseNote, pedalUp, applyMidi, columnsFromEvents, viewAt, layout, barOf, GEO,
+// ---- Round 6: metronome ----
+const METRO_METERS = { '2/4': 2, '3/4': 3, '4/4': 4, '6/8': 6 };
+const clampBpm = b => Math.min(208, Math.max(40, Math.round(b)));
+// ms between clicks. In 6/8 the tempo is the dotted quarter and the click is every eighth.
+const clickMs = (bpm, meter) => 60000 / bpm / (meter === '6/8' ? 3 : 1);
+// 2 = beat 1 of the bar, 1 = the second dotted-quarter of 6/8, 0 = other clicks.
+const clickLevel = (i, meter) => { const n = METRO_METERS[meter] || 4; const k = ((i % n) + n) % n; return k === 0 ? 2 : meter === '6/8' && k === 3 ? 1 : 0; };
+// Tap tempo: the mean of the last 4 gaps; a gap over 2 s starts again. Returns null with fewer than 2 taps.
+function tapTempo(times) {
+  let i = times.length - 1;
+  while (i > 0 && times[i] - times[i - 1] <= 2000 && times.length - i < 5) i--;
+  const use = times.slice(i);
+  if (use.length < 2) return null;
+  return clampBpm(60000 * (use.length - 1) / (use[use.length - 1] - use[0]));
+}
+// Options for Rhythm.analyze: the hand rule, then the saved metronome, then the player's override (strongest).
+function rhythmOptions(s, opts) {
+  const o = { hand: { mode: opts.mode, split: opts.split, lhChannel: opts.lhChannel } };
+  const m = s.metronome;
+  if (m && m.bpm) { o.bpm = m.bpm; o.meter = m.meter; if (m.firstDownbeatMs != null) o.firstDownbeatMs = m.firstDownbeatMs; }
+  const v = s.rhythmOverride;
+  if (v) { for (const k of ['bpm', 'meter', 'firstDownbeatMs']) if (v[k] != null) o[k] = v[k]; if (v.force) o.force = true; }
+  return o;
+}
+
+// ---- Round 6: note value glyphs ----
+// From a rhythm.js value name ('dotted quarter', 'eighth triplet', ...) to what the staff draws.
+function glyphOf(name) {
+  const w = String(name || '').split(' + ')[0].split(' ');
+  const base = w.includes('whole') ? 'whole' : w.includes('half') ? 'half' : w.includes('quarter') ? 'quarter' : w.includes('eighth') ? 'eighth' : w.includes('sixteenth') ? 'sixteenth' : null;
+  if (!base) return null;
+  const q = { whole: 4, half: 2, quarter: 1, eighth: 0.5, sixteenth: 0.25 }[base] * (w.includes('dotted') ? 1.5 : 1) * (w.includes('triplet') ? 2 / 3 : 1);
+  return { base, dotted: w.includes('dotted'), triplet: w.includes('triplet'), quarters: q,
+    hollow: base === 'whole' || base === 'half', stem: base !== 'whole', flags: base === 'eighth' ? 1 : base === 'sixteenth' ? 2 : 0 };
+}
+// Every written value of a note or rest, with its start time: the tied parts in order.
+// qMs = ms of one quarter note at this place.
+function valueTimes(item, qMs) {
+  const names = (item.parts && item.parts.length ? item.parts.flatMap(p => p.values) : [item.value]).filter(Boolean);
+  const out = [];
+  let t = item.startMs;
+  for (const n of names) { const g = glyphOf(n); if (!g) continue; out.push({ t, g }); t += g.quarters * qMs; }
+  return out;
+}
+// x on the staff for a time, from the column positions (silent time is compressed, as the layout does).
+function xAtTime(cols, xs, t, k) {
+  if (!cols.length) return 0;
+  let i = cols.length - 1;
+  while (i > 0 && cols[i].t0 > t) i--;
+  if (cols[i].t0 > t) return xs[0] - Math.min(GEO.MIN_GAP, (cols[0].t0 - t) * k);
+  if (i === cols.length - 1) return xs[i] + (t - cols[i].t0) * k;
+  const f = (t - cols[i].t0) / Math.max(1, cols[i + 1].t0 - cols[i].t0);
+  return xs[i] + f * (xs[i + 1] - xs[i]);
+}
+// Note-name labels: keep a label only when it does not touch the label before it.
+// items = [{ x, w }] in x order. Returns one boolean per item.
+function labelPlan(items, pad = 1.5) {
+  let right = -Infinity;
+  return items.map(it => { if (it.x - it.w / 2 >= right + pad) { right = it.x + it.w / 2; return true; } return false; });
+}
+// Staff scale: 1.15 px per unit, smaller when the staff must fit a short view (landscape).
+const staffScale = (heightUnits, maxPx) => Math.max(0.6, Math.min(1.15, maxPx > 0 ? maxPx / heightUnits : 1.15));
+
+if (typeof module !== 'undefined') module.exports = { METRO_METERS, clampBpm, clickMs, clickLevel, tapTempo, rhythmOptions, glyphOf, valueTimes, xAtTime, labelPlan, staffScale, stripWindow, stripTime, stripPitch, parseRoute, migrateFolders, DEFAULT_FOLDER, DEFAULT_SETTINGS, ZOOMS, loadSettings, sheetRows, toBase64, notesText, midiFromNotesText, staffInfo, noteName, pitchName, addNote, releaseNote, pedalUp, applyMidi, columnsFromEvents, viewAt, layout, barOf, GEO,
   PPQ, TEMPO_US, vlq, msToTicks, closeHanging, buildTimeline, buildMidiFile, countNotes, formatTime, extForMime,
   fileStem, defaultName, safeName, stemFor, sessionMsFromAudio, audioSecFromSession, lowerBound, isShareable, pickShareable };
 // CORE-END
@@ -672,54 +840,135 @@ function drawLabel(parent, x, y, n, maxW) {
   const est = pitchName(n.midi, opts.names).length * 5.4 + 4;
   if (est > maxW) { t.setAttribute('textLength', maxW); t.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
 }
-// Draws the columns at time `now`. cursor = draw the playback cursor.
+// Staff scale in px per SVG unit. 1.15 normally; smaller when the staff card must fit a short landscape view.
+let staffSc = 1.15;
+const shortLandscape = () => window.matchMedia && matchMedia('(orientation:landscape) and (max-height:560px)').matches;
+function staffMaxPx() {
+  if (!shortLandscape()) return 0;
+  const card = $('staffCard'), box = $('staffBox');
+  const other = card.offsetHeight - box.offsetHeight; // badge row, strip, tools, padding
+  return innerHeight - 62 - other - 8;                 // 62 = the sticky top bar
+}
+function drawRest(g, x, staff, gl, color) {
+  const y4 = yOf(staff, 4), a = { fill: color, stroke: 'none' };
+  if (gl.base === 'whole') el('rect', Object.assign({ x: x - 5, y: yOf(staff, 6), width: 10, height: 3.5 }, a), g);
+  else if (gl.base === 'half') el('rect', Object.assign({ x: x - 5, y: y4 - 3.5, width: 10, height: 3.5 }, a), g);
+  else if (gl.base === 'quarter') el('path', { d: `M${x - 2},${y4 - 11} l4.5,5.5 l-4,4 l4.5,5.5 c-4,-2 -6.5,0.5 -2.5,5`, fill: 'none', stroke: color, 'stroke-width': 1.8, 'stroke-linejoin': 'round' }, g);
+  else {
+    const n = gl.base === 'eighth' ? 1 : 2;
+    el('line', { x1: x + 3, y1: y4 - 5, x2: x - 1.5, y2: y4 + 8 + (n - 1) * 5, stroke: color, 'stroke-width': 1.4 }, g);
+    for (let i = 0; i < n; i++) el('circle', Object.assign({ cx: x - 2 - i * 1.5, cy: y4 - 3.5 + i * 5, r: 1.9 }, a), g);
+  }
+  if (gl.dotted) el('circle', Object.assign({ cx: x + 7, cy: y4 - 2.5, r: 1.3 }, a), g);
+}
+// Draws the columns at time `now`. cursor = draw the playback cursor. marks = rhythm.js result for the session (or null).
 // Returns { sounding: a note still sounds, firstT: start time of the first column on screen, cut: older columns are off screen }.
 // target = { svg, width, all }: draw into another SVG, all = draw every column from the left edge (staff image).
-function drawStaff(cols, now, cursor, target) {
+function drawStaff(cols, now, cursor, target, marks, again) {
   const svg = target ? target.svg : $('staff');
-  // SVG units are 1/1.15 px, so heads and names draw 15% larger than 1 unit = 1 px.
-  const width = target ? target.width : Math.round(($('staffBox').clientWidth || 380) / 1.15);
+  const sc = target ? 1.15 : staffSc;
+  const width = target ? target.width : Math.round(($('staffBox').clientWidth || 380) / sc);
   const L = layout(cols, now, width, target ? 1 : ZOOMS[zoomIdx]);
   if (target && target.all) { L.first = 0; L.offset = GEO.X0 + GEO.HEAD; }
   const shown = cols.slice(L.first);
-  const maxLines = Math.max(1, ...shown.map(c => c.notes.length));
+  const sx = shown.map((c, j) => L.xs[L.first + j] + L.offset);
   const ys = shown.flatMap(c => c.notes.map(n => yOf(n.staff, n.pos)));
-  const top = Math.min(yOf('treble', 8) - 34, ...ys.map(y => y - 10));
-  const labelTop = Math.max(yOf('bass', 0) + 24, ...ys.map(y => y + 14));
+  // Labels: skip a column's names when they would touch the names before them.
+  const labW = c => Math.max(...c.notes.map(n => pitchName(n.midi, opts.names).length * 5.4 + 5));
+  const plan = labelPlan(shown.map((c, j) => ({ x: sx[j], w: labW(c) })));
+  const maxLines = Math.max(1, ...shown.filter((c, j) => plan[j]).map(c => c.notes.length));
+  const top = Math.min(yOf('treble', 8) - (marks ? 40 : 34), ...ys.map(y => y - (marks ? 26 : 10)));
+  const labelTop = Math.max(yOf('bass', 0) + 24, ...ys.map(y => y + (marks ? 26 : 14)));
   const height = labelTop - top + LABEL_LINE * maxLines + 6;
+  if (!target && !again) { // fit the view: redraw once at the new scale
+    const want = staffScale(height, staffMaxPx());
+    if (Math.abs(want - staffSc) > 0.01) { staffSc = want; return drawStaff(cols, now, cursor, target, marks, true); }
+  }
   svg.setAttribute('viewBox', `0 ${top} ${width} ${height}`);
-  svg.setAttribute('height', Math.round(height * 1.15));
+  svg.setAttribute('height', Math.round(height * sc));
   svg.textContent = '';
   const lines = el('g', { stroke: 'var(--staff)', 'stroke-width': 1 }, svg);
   for (const staff of ['treble', 'bass'])
     for (let p = 0; p <= 8; p += 2) { const y = yOf(staff, p); el('line', { x1: 6, x2: width - 4, y1: y, y2: y }, lines); }
   el('line', { x1: 6, x2: 6, y1: yOf('treble', 8), y2: yOf('bass', 0), stroke: 'var(--staff)', 'stroke-width': 2 }, svg);
   drawClefs(svg);
+  const mk = marks || null;
+  const xAt = t => xAtTime(shown, sx, t, L.k);
+  if (mk) {
+    // Time signature after the clefs.
+    const [num, den] = mk.meter.split('/');
+    for (const staff of ['treble', 'bass']) for (const [txt, p] of [[num, 6], [den, 2]])
+      el('text', { x: 43, y: yOf(staff, p) + 4.2, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 800, fill: 'var(--fg)', class: 'tsig' }, svg).textContent = txt;
+    // Bar lines up to now, with the bar number over the first one on screen.
+    const t0 = shown.length ? shown[0].t0 - 1 : Infinity;
+    let numbered = false;
+    for (const b of mk.bars) {
+      if (b.startMs <= t0 || b.startMs > now) continue;
+      const x = xAt(b.startMs) - 9;
+      if (x < 50 || x > width - 4) continue;
+      el('line', { x1: x, x2: x, y1: yOf('treble', 8), y2: yOf('bass', 0), stroke: 'var(--fg)', 'stroke-opacity': 0.55, 'stroke-width': 1.2, class: 'barline' }, svg);
+      if (!numbered) { el('text', { x: x + 2, y: yOf('treble', 8) - 6, 'font-size': 8, fill: 'var(--muted)' }, svg).textContent = String(b.bar); numbered = true; }
+    }
+  }
   const barLayer = el('g', {}, svg);
   let anySounding = false;
   shown.forEach((col, j) => {
-    const cx = L.xs[L.first + j] + L.offset;
+    const cx = sx[j];
     const g = el('g', {}, svg);
     for (const staff of ['treble', 'bass']) {
       const notes = col.notes.filter(n => n.staff === staff).sort((a, b) => a.pos - b.pos);
       const ledgers = new Set();
-      let prevPos = null, prevShift = false, sharpIdx = 0;
+      let prevPos = null, prevShift = false, sharpIdx = 0, stemGl = null;
+      const heads = [];
       for (const n of notes) {
         const shift = prevPos !== null && n.pos - prevPos === 1 && !prevShift; // a second: move the upper head right
         const x = cx + (shift ? 9 : 0);
         n.ledger.forEach(p => ledgers.add(p + ':' + (shift ? 1 : 0)));
-        const y = yOf(staff, n.pos), color = colorOf(n);
+        const y = yOf(staff, n.pos);
+        const rn = mk ? mk.byKey.get(n.midi + '|' + Math.round(n.t0)) : null;
+        const vt = rn && rn.value ? valueTimes(rn, mk.qMs) : [];
+        const gl = vt.length ? vt[0].g : null;
+        let color = colorOf(n);
+        if (mk && mk.timing && rn && rn.errorMs != null) { const e = Math.abs(rn.errorMs); color = e <= 30 ? 'var(--ok)' : e <= 60 ? '#f59e0b' : 'var(--bad)'; }
         const b = barOf(n, now, L.k);
         if (b.sounding) anySounding = true;
-        if (b.total > 0) el('rect', { x: cx, y: y - 2, width: b.total, height: 4, rx: 2, fill: color, 'fill-opacity': 0.2, stroke: color, 'stroke-opacity': 0.5, 'stroke-width': 0.6 }, barLayer);
-        if (b.held > 0) el('rect', { x: cx, y: y - 2, width: b.held, height: 4, rx: 2, fill: color, 'fill-opacity': 0.8 }, barLayer);
+        if (!mk) {
+          if (b.total > 0) el('rect', { x: cx, y: y - 2, width: b.total, height: 4, rx: 2, fill: color, 'fill-opacity': 0.2, stroke: color, 'stroke-opacity': 0.5, 'stroke-width': 0.6 }, barLayer);
+          if (b.held > 0) el('rect', { x: cx, y: y - 2, width: b.held, height: 4, rx: 2, fill: color, 'fill-opacity': 0.8 }, barLayer);
+        }
         if (b.keyDown) el('circle', { cx: x, cy: y, r: 8.5, fill: color, 'fill-opacity': 0.22, stroke: color, 'stroke-width': 1.4 }, g);
-        el('ellipse', { cx: x, cy: y, rx: 5.6, ry: 4.1, transform: `rotate(-20 ${x} ${y})`, fill: color, 'data-midi': n.midi, 'data-staff': staff }, g);
+        const hollow = gl && gl.hollow;
+        el('ellipse', { cx: x, cy: y, rx: 5.6, ry: 4.1, transform: `rotate(-20 ${x} ${y})`, fill: hollow ? 'var(--paper)' : color, stroke: hollow ? color : 'none', 'stroke-width': hollow ? 1.8 : 0,
+          'data-midi': n.midi, 'data-staff': staff, 'data-value': gl ? gl.base + (gl.dotted ? '.' : '') : '' }, g);
+        if (gl && gl.dotted) el('circle', { cx: x + 9, cy: y - (n.pos % 2 === 0 ? 2.5 : 0), r: 1.4, fill: color, class: 'dot' }, g);
+        if (gl && gl.stem && (!stemGl || gl.quarters < stemGl.quarters)) stemGl = gl;
+        if (gl) heads.push({ x, y, color });
+        // Tied values after the first one: a head at its time, joined by a tie curve.
+        let px = x;
+        for (const v of vt.slice(1)) {
+          if (v.t > now) break;
+          const tx = Math.max(px + 14, xAt(v.t));
+          if (tx > width - 4) break;
+          el('path', { d: `M${px + 4},${y + 5} Q${(px + tx) / 2},${y + 11} ${tx - 4},${y + 5}`, fill: 'none', stroke: color, 'stroke-width': 1.2, class: 'tie' }, g);
+          el('ellipse', { cx: tx, cy: y, rx: 5.6, ry: 4.1, transform: `rotate(-20 ${tx} ${y})`, fill: v.g.hollow ? 'var(--paper)' : color, stroke: v.g.hollow ? color : 'none', 'stroke-width': v.g.hollow ? 1.8 : 0, class: 'tiedHead' }, g);
+          if (v.g.stem) el('line', { x1: tx + 5.2, x2: tx + 5.2, y1: y, y2: y - 17.5, stroke: color, 'stroke-width': 1.3 }, g);
+          px = tx;
+        }
         if (n.sharp) {
           const t = el('text', { x: cx - 7 - (sharpIdx % 2) * 6, y: y + 4, 'text-anchor': 'end', 'font-size': 12, 'font-weight': 700, fill: color }, g);
           t.textContent = '♯'; sharpIdx++;
         }
         prevPos = n.pos; prevShift = shift;
+      }
+      if (stemGl && heads.length) { // one stem per chord; up below the middle line, down on or above it
+        const avg = notes.reduce((s, n) => s + n.pos, 0) / notes.length, up = avg < 4, c = heads[0].color;
+        const yLow = Math.max(...heads.map(h => h.y)), yHigh = Math.min(...heads.map(h => h.y));
+        const xs = up ? cx + 5.2 : cx - 5.2, yEnd = up ? yHigh - 17.5 : yLow + 17.5;
+        el('line', { x1: xs, x2: xs, y1: up ? yLow : yHigh, y2: yEnd, stroke: c, 'stroke-width': 1.3, class: 'stem' }, g);
+        for (let f = 0; f < stemGl.flags; f++) {
+          const fy = yEnd + (up ? 1 : -1) * f * 5;
+          el('path', { d: up ? `M${xs},${fy} c1,4 7,5 5.5,12` : `M${xs},${fy} c1,-4 7,-5 5.5,-12`, fill: 'none', stroke: c, 'stroke-width': 1.4, class: 'flag' }, g);
+        }
       }
       for (const key of ledgers) {
         const [p, s] = key.split(':').map(Number);
@@ -727,20 +976,29 @@ function drawStaff(cols, now, cursor, target) {
         el('line', { x1: x - 8, x2: x + 8, y1: y, y2: y, stroke: 'var(--staff)', 'stroke-width': 1.2 }, g);
       }
     }
-    [...col.notes].sort((a, b) => b.midi - a.midi).forEach((n, k) => drawLabel(g, cx, labelTop + LABEL_LINE * k + 9, n, L.gap - 1.5));
+    if (plan[j]) [...col.notes].sort((a, b) => b.midi - a.midi).forEach((n, k) => drawLabel(g, cx, labelTop + LABEL_LINE * k + 9, n, 99));
   });
+  if (mk) { // rests per hand, up to now
+    const t0 = shown.length ? shown[0].t0 : Infinity;
+    const rg = el('g', { class: 'rests' }, svg);
+    for (const r of mk.rests) for (const v of valueTimes(r, mk.qMs)) {
+      if (v.t < t0 || v.t > now) continue;
+      const x = xAt(v.t) + 6;
+      if (x > 50 && x < width - 6) drawRest(rg, x, r.hand === 'left' ? 'bass' : 'treble', v.g, 'var(--muted)');
+    }
+  }
   if (cursor) {
     const x = Math.min(width - 3, L.right + L.offset + 4);
     el('line', { x1: x, x2: x, y1: yOf('treble', 8) - 14, y2: yOf('bass', 0) + 14, stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-linecap': 'round', id: 'cursor' }, svg);
   }
-  return { sounding: anySounding, firstT: shown.length ? shown[0].t0 : null, cut: L.first > 0 };
+  return { sounding: anySounding, firstT: shown.length ? shown[0].t0 : null, cut: L.first > 0, labels: plan.filter(Boolean).length, columns: shown.length };
 }
 
 // ---------- Overview strip ----------
 // The canvas holds every note in miniature (time across, pitch up). The window div marks what the big staff shows.
 const strip = { key: null, t0: 0, t1: 1, drag: null };
 function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
-function drawStrip(cols, t0, t1, a, b, key, nowT) {
+function drawStrip(cols, t0, t1, a, b, key, nowT, bars) {
   const box = $('strip'), cv = $('stripCv'), dpr = window.devicePixelRatio || 1;
   const w = Math.round((box.clientWidth || 340) * dpr), h = Math.round((box.clientHeight || 48) * dpr);
   const k = key + '|' + w + '|' + h + '|' + t0 + '|' + t1;
@@ -759,6 +1017,13 @@ function drawStrip(cols, t0, t1, a, b, key, nowT) {
       count++;
     }
     box.dataset.notes = count;
+    let nb = 0;
+    if (bars) { // bar marks: a thin line at each bar start
+      g.fillStyle = cssVar('--muted') || '#888'; g.globalAlpha = 0.6;
+      for (const bar of bars) { const x = (bar.startMs - t0) / span * w; if (x >= 0 && x <= w) { g.fillRect(x, 0, Math.max(1, dpr), h); nb++; } }
+      g.globalAlpha = 1;
+    }
+    box.dataset.bars = nb;
   }
   strip.t0 = t0; strip.t1 = t1;
   const win = stripWindow(t0, t1, a, b);
@@ -799,11 +1064,11 @@ function render() {
   cancelAnimationFrame(liveAnim);
   if (staffMode === 'play') {
     const v = viewAt(player.cols, player.T);
-    const r = drawStaff(v, player.T, true);
+    const r = drawStaff(v, player.T, true, null, player.marks);
     if (v.length) showLast(v[v.length - 1].notes); else $('last').textContent = '';
     const dur = player.s ? player.s.durationMs : 1;
     const truncated = v.length && player.cols.length && v[0] !== player.cols[0] && v[0].t0 > player.cols[0].t0;
-    drawStrip(player.cols, 0, dur, r.cut || truncated ? r.firstT : 0, player.T, 'play|' + (player.s && player.s.id) + '|' + opts.mode + opts.split + opts.lhChannel, dur);
+    drawStrip(player.cols, 0, dur, r.cut || truncated ? r.firstT : 0, player.T, 'play|' + (player.s && player.s.id) + '|' + opts.mode + opts.split + opts.lhChannel + '|' + (player.marks ? player.marks.key : ''), dur, player.marks ? player.marks.bars : null);
     return;
   }
   const now = performance.now();
@@ -998,7 +1263,8 @@ async function startRec() {
   stopPlay();
   if (route.screen !== 'main') location.hash = '#/';
   const created = new Date();
-  rec = { id: created.getTime(), created, t0: performance.now(), events: [], clock: [], chunks: [], audioStartMs: null, recorder: null, mime: null };
+  rec = { id: created.getTime(), created, t0: performance.now(), events: [], clock: [], chunks: [], audioStartMs: null, recorder: null, mime: null, metro: null, countIn: metro.countIn };
+  if (metro.countIn && !metro.on) metroStart(); // the first bar of clicks is the count-in
   const cur = rec; // the last chunk arrives after Stop clears rec
   if (micStream && window.MediaRecorder) {
     const mime = bestMime();
@@ -1037,6 +1303,7 @@ async function stopRec() {
     audio: r.chunks.length ? new Blob(r.chunks, { type: r.mime }) : null, audioMime: r.mime, audioStartMs: r.audioStartMs,
     midiAfterAudioMs: firstMidiMs !== null && r.audioStartMs !== null ? firstMidiMs - r.audioStartMs : null
   };
+  if (r.metro && r.metro.clicks.length) s.metronome = { bpm: r.metro.bpm, meter: r.metro.meter, clicks: r.metro.clicks, firstDownbeatMs: r.metro.firstDownbeatMs, countIn: r.metro.countIn };
   $('recName').value = ''; $('recName').placeholder = 'Session name';
   try { await dbPut(s); say($('recStatus'), true, 'Saved "' + s.name + '" in ' + folderName(s.folder) + ': ' + formatTime(endMs) + ', ' + s.noteCount + ' notes.'); }
   catch (err) { say($('recStatus'), false, 'Could not save in the browser: ' + err.message + '. Use the save buttons now.'); }
@@ -1103,6 +1370,7 @@ function selectSession(s) {
   $('tEnd').textContent = formatTime(s.durationMs);
   $('saveSnd').disabled = !s.audio;
   say($('playStatus'), null, '');
+  analyzeRhythm(); showChecks();
   updateSrcButtons(); showPos(); renderLists();
   setStaffMode('play');
   prepareSheet(s);
@@ -1253,7 +1521,9 @@ function filesFor(s) {
   const mid = new File([midiBytes], stem + '.mid', { type: 'audio/midi' });
   const snd = s.audio ? new File([s.audio], stem + '.' + extForMime(s.audioMime), { type: (s.audioMime || 'audio/webm').split(';')[0] }) : null;
   const meta = { name: s.name, created: s.created, durationMs: s.durationMs, ppq: PPQ, tempoUs: TEMPO_US, audioMime: s.audioMime,
-    audioStartMs: s.audioStartMs, midiAfterAudioMs: s.midiAfterAudioMs, timeUnit: 'ms since session start', events: s.events, midiClock: s.clock };
+    audioStartMs: s.audioStartMs, midiAfterAudioMs: s.midiAfterAudioMs, timeUnit: 'ms since session start', events: s.events, midiClock: s.clock,
+    metronome: s.metronome || null, rhythmOverride: s.rhythmOverride || null,
+    midiFileName: stem + '.mid', midiBase64: toBase64(midiBytes) }; // the exact .mid file, so the JSON alone is enough
   const text = JSON.stringify(meta);
   const json = new File([text], stem + '.json', { type: 'application/json' });
   // Web Share on Android takes .txt and .png, not .mid or .json. The notes .txt carries the .mid bytes as base64.
@@ -1471,9 +1741,244 @@ async function loadAll() {
   renderLists();
 }
 
+// ---------- Metronome ----------
+// Clicks are scheduled ahead on the AudioContext clock (25 ms timer, 120 ms look-ahead), so the timer jitter does not move them.
+// Each click time is also converted to the performance clock, which is the clock of the MIDI events and the session.
+const metroSaved = (() => { try { return JSON.parse(localStorage.getItem('piano-metro') || '{}') || {}; } catch (_) { return {}; } })();
+const metro = { on: false, bpm: clampBpm(metroSaved.bpm || 100), meter: METRO_METERS[metroSaved.meter] ? metroSaved.meter : '4/4',
+  accent: metroSaved.accent !== false, countIn: !!metroSaved.countIn, sound: metroSaved.sound !== false, midi: !!metroSaved.midi,
+  ctx: null, gain: null, timer: 0, next: 0, i: 0, taps: [], log: [] };
+function saveMetro() { localStorage.setItem('piano-metro', JSON.stringify({ bpm: metro.bpm, meter: metro.meter, accent: metro.accent, countIn: metro.countIn, sound: metro.sound, midi: metro.midi })); }
+function ctxToPerf(ctx, t) {
+  const ts = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
+  if (ts && ts.performanceTime > 0) return ts.performanceTime + (t - ts.contextTime) * 1000;
+  return performance.now() + (t - ctx.currentTime) * 1000;
+}
+const DRUM = { 2: [76, 120], 1: [77, 100], 0: [77, 80] }; // GM Hi / Low Wood Block on channel 10
+function metroClick(when, level) {
+  const ctx = metro.ctx, perf = metro.perf0 + (when - metro.ctx0) * 1000; // one mapping per start: the click gaps stay exact
+  if (metro.sound) {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'square'; o.frequency.value = level === 2 && metro.accent ? 1760 : level === 1 && metro.accent ? 1320 : 990;
+    const peak = level === 2 && metro.accent ? 0.5 : 0.3;
+    g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(peak, when + 0.002); g.gain.exponentialRampToValueAtTime(0.001, when + 0.04);
+    o.connect(g); g.connect(metro.gain); o.start(when); o.stop(when + 0.05);
+  }
+  if (metro.midi && midiOut) {
+    const [note, vel] = DRUM[metro.accent ? level : 0];
+    try { midiOut.send([0x99, note, vel], perf); midiOut.send([0x89, note, 0], perf + 60); } catch (_) {}
+  }
+  metro.log.push(perf); if (metro.log.length > 64) metro.log.shift();
+  if (rec) {
+    if (!rec.metro) rec.metro = { bpm: metro.bpm, meter: metro.meter, clicks: [], firstDownbeatMs: null, countIn: !!rec.countIn, downbeats: 0 };
+    const ms = Math.round((perf - rec.t0) * 10) / 10;
+    rec.metro.clicks.push(ms);
+    if (level === 2) {
+      rec.metro.downbeats++;
+      if (rec.metro.firstDownbeatMs == null && rec.metro.downbeats > (rec.metro.countIn ? 1 : 0)) rec.metro.firstDownbeatMs = ms;
+    }
+  }
+  const idx = metro.i, n = METRO_METERS[metro.meter];
+  setTimeout(() => showBeat(idx % n), Math.max(0, perf - performance.now())); // display only
+}
+function showBeat(k) {
+  [...$('beatDots').children].forEach((d, i) => d.classList.toggle('on', i === k));
+  if (rec && rec.metro && rec.metro.countIn && rec.metro.firstDownbeatMs == null) {
+    $('staffMode').textContent = 'Count-in ' + (METRO_METERS[metro.meter] - k);
+  } else if (rec) $('staffMode').textContent = '● Rec';
+}
+function metroTick() {
+  const ctx = metro.ctx;
+  while (metro.next < ctx.currentTime + 0.12) {
+    metroClick(metro.next, clickLevel(metro.i, metro.meter));
+    metro.i++;
+    metro.next += clickMs(metro.bpm, metro.meter) / 1000;
+  }
+}
+function metroStart() {
+  if (!metro.ctx) {
+    metro.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    metro.gain = metro.ctx.createGain(); metro.gain.gain.value = 0.6; metro.gain.connect(metro.ctx.destination);
+  }
+  metro.ctx.resume();
+  metro.on = true; metro.i = 0; metro.next = metro.ctx.currentTime + 0.08;
+  metro.ctx0 = metro.next; metro.perf0 = ctxToPerf(metro.ctx, metro.next);
+  metroTick(); metro.timer = setInterval(metroTick, 25);
+  updateMetroUi();
+}
+function metroStop() { metro.on = false; clearInterval(metro.timer); [...$('beatDots').children].forEach(d => d.classList.remove('on')); updateMetroUi(); }
+function setBpm(b) { metro.bpm = clampBpm(b); saveMetro(); updateMetroUi(); }
+function updateMetroUi() {
+  $('bpmIn').value = metro.bpm; $('bpmRange').value = metro.bpm;
+  $('metroGo').textContent = metro.on ? '■' : '▶'; $('metroGo').classList.toggle('on', metro.on);
+  $('metroGo').setAttribute('aria-label', metro.on ? 'Stop the metronome' : 'Start the metronome');
+  $('metroBtn').classList.toggle('on', metro.on);
+  $('metroBtn').textContent = '♩ ' + (metro.on ? metro.bpm : 'Metronome');
+  for (const b of document.querySelectorAll('#meterSeg button')) b.setAttribute('aria-pressed', String(b.dataset.meter === metro.meter));
+  const n = METRO_METERS[metro.meter], dots = $('beatDots');
+  if (dots.children.length !== n) { dots.innerHTML = ''; for (let i = 0; i < n; i++) { const d = document.createElement('i'); if (clickLevel(i, metro.meter)) d.className = 'acc'; dots.append(d); } }
+  $('accentChk').checked = metro.accent; $('countInChk').checked = metro.countIn; $('clickSoundChk').checked = metro.sound; $('clickMidiChk').checked = metro.midi;
+}
+$('metroBtn').onclick = () => { const open = $('metroCard').hidden; $('metroCard').hidden = !open; $('metroBtn').setAttribute('aria-expanded', String(open)); };
+$('metroGo').onclick = () => { if (metro.on) metroStop(); else metroStart(); };
+$('bpmDown').onclick = () => setBpm(metro.bpm - 1);
+$('bpmUp').onclick = () => setBpm(metro.bpm + 1);
+$('bpmIn').onchange = () => setBpm(Number($('bpmIn').value) || metro.bpm);
+$('bpmRange').oninput = () => setBpm(Number($('bpmRange').value));
+$('tapBtn').onclick = () => {
+  const now = performance.now();
+  if (metro.taps.length && now - metro.taps[metro.taps.length - 1] > 2000) metro.taps = [];
+  metro.taps.push(now); if (metro.taps.length > 8) metro.taps.shift();
+  const b = tapTempo(metro.taps); if (b) setBpm(b);
+};
+for (const b of document.querySelectorAll('#meterSeg button')) b.onclick = () => { metro.meter = b.dataset.meter; saveMetro(); updateMetroUi(); };
+$('accentChk').onchange = e => { metro.accent = e.target.checked; saveMetro(); };
+$('countInChk').onchange = e => { metro.countIn = e.target.checked; saveMetro(); };
+$('clickSoundChk').onchange = e => { metro.sound = e.target.checked; saveMetro(); };
+$('clickMidiChk').onchange = e => { metro.midi = e.target.checked; saveMetro(); if (metro.midi && !midiOut) say($('recStatus'), false, 'Tap Keyboard first, so the clicks can go to the keyboard.'); };
+updateMetroUi();
+
+// ---------- Rhythm marks (rhythm.js) ----------
+// player.rhythm = the Rhythm.analyze result; player.marks = what the staff draws, or null for the plain staff.
+function analyzeRhythm() {
+  const s = player.s;
+  player.rhythm = null; player.marks = null; player.checks = null; strip.key = null;
+  if (!s || !window.Rhythm) { $('rhythmInfo').textContent = window.Rhythm ? '' : 'rhythm.js did not load: plain staff.'; return; }
+  let r;
+  try { r = Rhythm.analyze(s, rhythmOptions(s, opts)); } catch (err) { $('rhythmInfo').textContent = 'Rhythm check failed: ' + err.message; return; }
+  player.rhythm = r;
+  const q = r.quality.level, valued = r.notes.some(n => n.value);
+  const src = s.rhythmOverride ? 'set by you' : s.metronome ? 'from the metronome' : r.tempo && r.tempo.source === 'midi-clock' ? 'from the keyboard clock' : 'estimated';
+  const unit = r.meter && /\/8$/.test(r.meter.name) ? '♩.' : '♩';
+  const head = r.meter && r.tempo ? r.meter.name + ' · ' + unit + ' = ' + Math.round(r.tempo.bpm) + ' (' + src + ')' : '';
+  if (q === 'none') $('rhythmInfo').textContent = 'Too few notes for bars and note values (8 or more are needed).';
+  else if (!valued) $('rhythmInfo').textContent = head + ' · Loose timing: ' + (r.quality.reasons[0] || 'no steady beat') + ' The staff shows the plain notes.';
+  else $('rhythmInfo').textContent = head + (q === 'fair' ? ' · The rhythm may need a check.' : q === 'loose' ? ' · Loose timing, shown anyway.' : '');
+  if (!valued || !r.meter) return;
+  const byKey = new Map();
+  for (const n of r.notes) byKey.set(n.midi + '|' + Math.round(n.startMs), n);
+  const beatMs = r.beats.length > 1 ? (r.beats[r.beats.length - 1] - r.beats[0]) / (r.beats.length - 1) : 60000 / r.tempo.bpm;
+  const qPerBeat = /\/8$/.test(r.meter.name) ? 1.5 : 1;
+  player.marks = { byKey, bars: r.bars.filter(b => !b.pickup), rests: r.rests, meter: r.meter.name, qMs: beatMs / qPerBeat,
+    key: r.meter.name + '|' + Math.round(r.tempo.bpm) + '|' + r.bars.length, timing: player.view === 'timing' };
+}
+$('rhythmBtn').onclick = () => {
+  const s = player.s, r = player.rhythm; if (!s) return;
+  const v = s.rhythmOverride || {};
+  $('rhyBpm').value = r && r.tempo ? Math.round(r.tempo.bpm * 10) / 10 : '';
+  $('rhyMeter').value = v.meter || '';
+  $('rhyBar1').checked = v.firstDownbeatMs != null;
+  $('rhyBar1At').textContent = formatTime(v.firstDownbeatMs != null && !player.T ? v.firstDownbeatMs : player.T);
+  $('rhyForce').checked = !!v.force;
+  $('rhyGuess').textContent = r && r.meter ? 'Guess: ' + r.meter.name + ' at ' + Math.round(r.tempo.bpm) + ' BPM. Close options: ' + r.meter.alternatives.slice(1, 3).map(a => a.meter).join(', ') + '. Check 2/4 against 4/4, 6/8 against 3/4, and where bar 1 starts.' : '';
+  $('rhyDlg').returnValue = '';
+  $('rhyDlg').showModal();
+};
+$('rhyHalf').onclick = () => { $('rhyBpm').value = Math.round(Number($('rhyBpm').value) / 2 * 10) / 10; };
+$('rhyDouble').onclick = () => { $('rhyBpm').value = Math.round(Number($('rhyBpm').value) * 2 * 10) / 10; };
+// Bar 1 at the play position snaps to the nearest key press within 300 ms.
+function snapToNote(T) {
+  let best = T, d = 300;
+  for (const n of player.tl) if (Math.abs(n.start - T) < d) { d = Math.abs(n.start - T); best = n.start; }
+  return best;
+}
+$('rhyDlg').onclose = async () => {
+  const s = player.s, how = $('rhyDlg').returnValue; if (!s || (how !== 'ok' && how !== 'auto')) return;
+  if (how === 'auto') delete s.rhythmOverride;
+  else {
+    const old = s.rhythmOverride || {}, bpm = Number($('rhyBpm').value);
+    s.rhythmOverride = { bpm: bpm >= 20 && bpm <= 400 ? bpm : null, meter: $('rhyMeter').value || null,
+      firstDownbeatMs: $('rhyBar1').checked ? (old.firstDownbeatMs != null && !player.T ? old.firstDownbeatMs : snapToNote(player.T)) : null, force: $('rhyForce').checked };
+  }
+  try { await dbPut(s); } catch (err) { say($('playStatus'), false, 'Could not save the rhythm setting: ' + err.message); }
+  analyzeRhythm(); showChecks(); render();
+};
+
+// ---------- Timing check and evenness (analysis.js) ----------
+player.view = null;
+const escH = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+function cellRow(cells, th) { return '<tr>' + cells.map(c => (th ? '<th>' : '<td>') + String(c).replace(/&/g, '&amp;').replace(/</g, '&lt;') + (th ? '</th>' : '</td>')).join('') + '</tr>'; }
+function showChecks() {
+  for (const b of document.querySelectorAll('#viewSeg button')) b.setAttribute('aria-pressed', String(b.dataset.view === player.view));
+  const box = $('checkBox');
+  if (player.marks) player.marks.timing = player.view === 'timing';
+  box.hidden = !player.view;
+  if (!player.view || !player.s) return;
+  if (!window.Analysis || !player.rhythm) { box.textContent = 'analysis.js did not load.'; return; }
+  let html = '';
+  try {
+    if (player.view === 'timing') {
+      const t = Analysis.timing(player.rhythm);
+      html = '<div class="verdict">' + escH(t.verdict) + '</div>';
+      if (t.judged && t.stats) {
+        html += '<div>Off the beat grid: ' + Math.round(t.stats.rmsMs) + ' ms rms (' + Math.round(t.stats.rmsPct) + '% of a beat). Early ' + t.stats.early + ', late ' + t.stats.late + ' of ' + t.stats.notes + ' notes. The note heads show it: green within 30 ms, orange within 60 ms, red more.</div>';
+        if (t.worst.length) html += '<table>' + cellRow(['note', 'bar', 'beat', 'off'], true) + t.worst.map(n => cellRow([noteName(n.midi, opts.names), n.bar, n.beat + (n.sub !== '0' ? ' +' + n.sub : ''), Math.round(Math.abs(n.errorMs)) + ' ms ' + n.side])).join('') + '</table>';
+      }
+      if (t.tempo) html += '<div>Tempo per bar: ' + t.tempo.minBpm + ' to ' + t.tempo.maxBpm + ' BPM, drift ' + t.tempo.driftPct + '%.</div>';
+    } else {
+      const e = Analysis.evenness(player.rhythm);
+      html = '<div class="verdict">' + escH(e.verdict) + '</div><table>' + cellRow(['hand', 'notes', 'velocity', 'spread'], true) +
+        [['Right', e.right], ['Left', e.left]].filter(x => x[1]).map(([h, v]) => cellRow([h, v.notes, v.mean, v.sd])).join('') + '</table>';
+      if (e.runs.length) html += '<div>' + e.runs.length + ' run(s) of single notes, spacing spread ' + e.spacingCvPct + '%.</div>';
+    }
+  } catch (err) { html = 'The check failed: ' + err.message; }
+  box.innerHTML = html;
+}
+for (const b of document.querySelectorAll('#viewSeg button')) b.onclick = () => { player.view = player.view === b.dataset.view ? null : b.dataset.view; showChecks(); render(); };
+
+// ---------- MusicXML (musicxml.js) ----------
+$('saveXml').onclick = () => {
+  const s = player.s; if (!s) return;
+  if (!window.MusicXML || !player.rhythm) { say($('playStatus'), false, 'musicxml.js did not load.'); return; }
+  let mx;
+  try { mx = MusicXML.fromRhythm(player.rhythm, { title: s.name }); } catch (err) { say($('playStatus'), false, 'MusicXML failed: ' + err.message); return; }
+  if (!mx.xml) { say($('playStatus'), false, (mx.warnings[mx.warnings.length - 1] || 'No note values.') + ' Use Rhythm… > "Show the rhythm also when the timing is loose" to export anyway.'); return; }
+  download(new File([mx.xml], stemFor(s.name, new Date(s.created)) + '.musicxml', { type: MusicXML.MIME }));
+  say($('playStatus'), true, 'Saved MusicXML: ' + mx.measures + ' bars. Open it in MuseScore.' + (mx.warnings.length ? ' Note: ' + mx.warnings.join(' ') : ''));
+};
+
+// ---------- Practice log screen ----------
+const tempoCache = new Map(); // session id + events + override -> bpm (rhythm.js is slow on long sessions)
+function sessionTempo(s) {
+  if (s.metronome && s.metronome.bpm) return s.metronome.bpm;
+  const key = s.id + '|' + s.events.length + '|' + JSON.stringify(s.rhythmOverride || null);
+  if (!tempoCache.has(key)) {
+    let bpm = null;
+    try { const r = Rhythm.analyze(s, rhythmOptions(s, opts)); if (r.tempo && (r.quality.level === 'good' || r.quality.level === 'fair')) bpm = r.tempo.bpm; } catch (_) {}
+    tempoCache.set(key, bpm);
+  }
+  return tempoCache.get(key);
+}
+function renderLog() {
+  if (!window.Analysis) { $('logStats').textContent = 'analysis.js did not load.'; return; }
+  const lg = Analysis.practiceLog(sessions, { tempoOf: sessionTempo });
+  const tile = (v, label) => '<div><b>' + v + '</b><span>' + label + '</span></div>';
+  $('logStats').innerHTML = tile(lg.currentStreak, 'day streak') + tile(lg.longestStreak, 'longest streak') + tile(Math.round(lg.totalMinutes), 'minutes in all') +
+    tile(lg.minutesPerDay, 'minutes per practice day') + tile(lg.sessions, 'sessions') + tile(lg.sessionsPerDay, 'sessions per practice day');
+  const days = lg.days.slice(-30), max = Math.max(1, ...days.map(d => d.minutes)), box = $('logDays');
+  box.innerHTML = '';
+  for (const d of days) {
+    const c = document.createElement('div'); c.className = 'd' + (d.minutes ? '' : ' zero'); c.title = d.date + ': ' + d.minutes + ' min, ' + d.sessions + ' session(s)';
+    const bar = document.createElement('i'); bar.style.height = Math.round(d.minutes / max * 100) + '%';
+    const lab = document.createElement('span'); lab.textContent = d.date.slice(8);
+    c.append(bar, lab); box.append(c);
+  }
+  box.scrollLeft = box.scrollWidth;
+  $('logDaysHint').textContent = days.length ? 'The last ' + days.length + ' days. The tallest bar is ' + max + ' min. Sessions per day: ' + days.map(d => d.sessions).join(' ') + '.' : 'No sessions yet.';
+  const tl = $('logTempo'); tl.innerHTML = '';
+  if (!lg.tempoByName.length) tl.innerHTML = '<div class="muted">Give your sessions a name (for example the piece) to see the tempo per piece over time.</div>';
+  for (const g of lg.tempoByName) {
+    const row = document.createElement('div'); row.className = 'tline';
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = g.name + (g.bestBpm ? ' · best ' + g.bestBpm + ' BPM' : '');
+    const pts = document.createElement('div'); pts.className = 'pts';
+    pts.textContent = g.points.map(p => p.date.slice(5) + ': ' + (p.bpm != null ? Math.round(p.bpm) : '–')).join(' · ');
+    row.append(nm, pts); tl.append(row);
+  }
+}
+
 // ---------- Screens and the menu (hash routes, so Back works) ----------
 let route = parseRoute(location.hash);
-const TITLES = { main: 'Piano', sessions: 'Sessions', settings: 'Settings' };
+const TITLES = { main: 'Piano', sessions: 'Sessions', settings: 'Settings', log: 'Practice log' };
 function closeMenu() { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); }
 function applyRoute() {
   const prev = route.screen;
@@ -1487,6 +1992,7 @@ function applyRoute() {
   closeMenu();
   if (route.screen === 'sessions' && route.folder && folders.some(f => f.id === route.folder)) { lastFolder = route.folder; localStorage.setItem('piano-folder', lastFolder); }
   renderLists();
+  if (route.screen === 'log') renderLog();
   if (route.screen === 'main') { strip.key = null; render(); } // the staff has no width while hidden
   if (prev !== route.screen || route.screen === 'sessions') window.scrollTo(0, 0);
 }
@@ -1508,7 +2014,7 @@ function updateMode() {
     : 'Keys from ' + noteName(opts.split, opts.names) + ' and up go to the right hand. Lower keys go to the left hand.';
   saveSettings();
 }
-function restaff() { rebuildPlayCols(); updateMode(); render(); prepareSheet(player.s); } // new live notes and the whole session use the new hand rule
+function restaff() { rebuildPlayCols(); analyzeRhythm(); showChecks(); updateMode(); render(); prepareSheet(player.s); } // new live notes and the whole session use the new hand rule
 for (let c = 1; c <= 16; c++) { const o = document.createElement('option'); o.value = c; o.textContent = 'Left hand = channel ' + c; $('lhChannel').append(o); }
 $('lhChannel').onchange = () => { opts.lhChannel = Number($('lhChannel').value); restaff(); };
 $('handMode').onchange = () => { opts.mode = $('handMode').value; restaff(); };
