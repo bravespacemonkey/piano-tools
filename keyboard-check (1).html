@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keyboard connection check</title>
+<style>
+  :root { --bg:#fff; --fg:#111; --card:#f3f4f6; --border:#d1d5db; --muted:#555; --ok:#15803d; --bad:#b91c1c; --accent:#1d4ed8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111; --fg:#eee; --card:#1f2937; --border:#374151; --muted:#aaa; --ok:#4ade80; --bad:#f87171; --accent:#60a5fa; }
+  }
+  body { background:var(--bg); color:var(--fg); font-family:system-ui,sans-serif; margin:0; padding:16px; line-height:1.4; }
+  h1 { font-size:20px; margin:0 0 12px; }
+  h2 { font-size:16px; margin:0 0 8px; }
+  section { background:var(--card); color:var(--fg); border:1px solid var(--border); border-radius:10px; padding:12px; margin-bottom:12px; }
+  button { background:var(--accent); color:var(--bg); border:0; border-radius:8px; padding:12px 16px; font-size:16px; font-weight:600; width:100%; }
+  .row { display:flex; justify-content:space-between; gap:12px; padding:4px 0; border-bottom:1px solid var(--border); }
+  .row:last-child { border-bottom:0; }
+  .ok { color:var(--ok); font-weight:600; } .bad { color:var(--bad); font-weight:600; } .muted { color:var(--muted); }
+  #big { font-size:40px; font-weight:700; text-align:center; padding:8px 0; font-variant-numeric:tabular-nums; }
+  #log { font-family:ui-monospace,monospace; font-size:13px; max-height:220px; overflow:auto; white-space:pre-wrap; margin:0; }
+  #meter { height:14px; background:var(--border); border-radius:7px; overflow:hidden; }
+  #meter div { height:100%; width:0; background:var(--ok); }
+</style>
+</head>
+<body>
+<h1>Keyboard connection check</h1>
+
+<section>
+  <h2>1. Browser</h2>
+  <div class="row"><span>Secure page</span><span id="secure"></span></div>
+  <div class="row"><span>Web MIDI available</span><span id="webmidi"></span></div>
+  <div class="muted" id="hint"></div>
+</section>
+
+<section>
+  <h2>2. Notes (MIDI)</h2>
+  <button id="midiBtn">Connect to the keyboard</button>
+  <div id="midiStatus" class="muted" style="margin-top:8px">Not connected.</div>
+  <div id="inputs"></div>
+  <div id="big">–</div>
+  <div class="row"><span>Notes received</span><span id="noteCount">0</span></div>
+  <div class="row"><span>Sustain pedal</span><span id="sustain">–</span></div>
+  <div class="row"><span>Tempo from MIDI clock</span><span id="bpm">no clock yet</span></div>
+  <pre id="log"></pre>
+</section>
+
+<section>
+  <h2>3. Sound (USB Audio)</h2>
+  <button id="audioBtn">Check the audio input</button>
+  <div id="audioStatus" class="muted" style="margin-top:8px">Not started.</div>
+  <div id="audioInputs"></div>
+  <div id="meter" style="margin-top:8px"><div></div></div>
+</section>
+
+<script>
+const $ = id => document.getElementById(id);
+const mark = (el, good, text) => { el.textContent = text; el.className = good ? 'ok' : 'bad'; };
+const NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
+
+mark($('secure'), window.isSecureContext, window.isSecureContext ? 'yes' : 'no');
+const hasMidi = 'requestMIDIAccess' in navigator;
+mark($('webmidi'), hasMidi, hasMidi ? 'yes' : 'no');
+if (!hasMidi) {
+  $('hint').textContent = 'This browser cannot use Web MIDI on this page. Use Chrome on Android. ' +
+    'If the page is not secure, it must open from an https address.';
+}
+
+let noteCount = 0;
+const lines = [];
+function log(text) {
+  lines.unshift(new Date().toLocaleTimeString() + '  ' + text);
+  if (lines.length > 60) lines.pop();
+  $('log').textContent = lines.join('\n');
+}
+
+const ticks = [];
+function onClock(t) {
+  ticks.push(t);
+  if (ticks.length > 49) ticks.shift();
+  if (ticks.length >= 25) {
+    const avg = (ticks[ticks.length - 1] - ticks[0]) / (ticks.length - 1);
+    $('bpm').textContent = (60000 / (avg * 24)).toFixed(1) + ' BPM';
+  }
+}
+
+function onMessage(e) {
+  const d = e.data, status = d[0];
+  if (status === 0xF8) { onClock(e.timeStamp); return; }
+  if (status === 0xFE) return;
+  if (status === 0xFA) { log('START'); return; }
+  if (status === 0xFC) { log('STOP'); return; }
+  const type = status & 0xF0, ch = (status & 0x0F) + 1;
+  if (type === 0x90 && d[2] > 0) {
+    noteCount++;
+    $('noteCount').textContent = noteCount;
+    $('big').textContent = noteName(d[1]);
+    log('note ON   ' + noteName(d[1]).padEnd(4) + ' velocity ' + d[2] + '  ch ' + ch);
+  } else if (type === 0x80 || type === 0x90) {
+    log('note OFF  ' + noteName(d[1]).padEnd(4) + ' ch ' + ch);
+  } else if (type === 0xB0 && d[1] === 64) {
+    $('sustain').textContent = d[2] >= 64 ? 'down' : 'up';
+    log('sustain ' + (d[2] >= 64 ? 'down' : 'up'));
+  } else if (type === 0xB0) {
+    log('control ' + d[1] + ' = ' + d[2] + '  ch ' + ch);
+  } else if (type === 0xC0) {
+    log('voice change ' + d[1] + '  ch ' + ch);
+  } else {
+    log('other: ' + Array.from(d).map(b => b.toString(16).padStart(2, '0')).join(' '));
+  }
+}
+
+function showInputs(access) {
+  const inputs = Array.from(access.inputs.values());
+  $('inputs').innerHTML = '';
+  inputs.forEach(input => {
+    input.onmidimessage = onMessage;
+    const row = document.createElement('div');
+    row.className = 'row';
+    const name = document.createElement('span');
+    name.textContent = input.name || 'unnamed input';
+    const state = document.createElement('span');
+    state.textContent = input.state;
+    state.className = input.state === 'connected' ? 'ok' : 'bad';
+    row.append(name, state);
+    $('inputs').append(row);
+  });
+  if (inputs.length) {
+    $('midiStatus').textContent = 'The phone sees the keyboard. Play a key.';
+    $('midiStatus').className = 'ok';
+  } else {
+    $('midiStatus').textContent = 'Chrome has MIDI permission, but the phone sees no MIDI device. Check the cable and the adapter.';
+    $('midiStatus').className = 'bad';
+  }
+}
+
+$('midiBtn').onclick = async () => {
+  if (!hasMidi) { $('midiStatus').textContent = 'Web MIDI is not available here.'; $('midiStatus').className = 'bad'; return; }
+  try {
+    const access = await navigator.requestMIDIAccess({ sysex: false });
+    showInputs(access);
+    access.onstatechange = () => showInputs(access);
+  } catch (err) {
+    $('midiStatus').textContent = 'MIDI permission failed: ' + err.message;
+    $('midiStatus').className = 'bad';
+  }
+};
+
+$('audioBtn').onclick = async () => {
+  const st = $('audioStatus');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    st.textContent = 'Audio input is not available on this page.'; st.className = 'bad'; return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+    const track = stream.getAudioTracks()[0];
+    st.textContent = 'Recording from: ' + (track.label || 'unknown input');
+    st.className = 'ok';
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    $('audioInputs').innerHTML = '';
+    devices.filter(d => d.kind === 'audioinput').forEach(d => {
+      const row = document.createElement('div');
+      row.className = 'row';
+      row.textContent = d.label || 'unnamed audio input';
+      $('audioInputs').append(row);
+    });
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 1024;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const buf = new Float32Array(analyser.fftSize);
+    const bar = $('meter').firstElementChild;
+    (function draw() {
+      analyser.getFloatTimeDomainData(buf);
+      let peak = 0;
+      for (const v of buf) peak = Math.max(peak, Math.abs(v));
+      bar.style.width = Math.min(100, peak * 100) + '%';
+      requestAnimationFrame(draw);
+    })();
+  } catch (err) {
+    st.textContent = 'Audio input failed: ' + err.message;
+    st.className = 'bad';
+  }
+};
+</script>
+</body>
+</html>
