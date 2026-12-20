@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261220-2100">
+<meta name="piano-tools-version" content="20261220-2119">
 <title>Piano</title>
 <style>
   :root {
@@ -37,6 +37,13 @@
   .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:12px; margin-bottom:12px; }
   .card h2 { font-size:15px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin:2px 2px 10px; }
   body.recording .staffCard { border-color:var(--rec); box-shadow:0 0 0 2px color-mix(in srgb, var(--rec) 35%, transparent); }
+  /* While recording, the staff and its Stop button stay on screen under the top bar. */
+  .staffCard { scroll-margin-top:66px; }
+  body.recording .staffCard { position:sticky; top:62px; z-index:4; }
+  .stopBtn { display:flex; align-items:center; gap:8px; min-height:52px; padding:0 18px; border-radius:26px; background:var(--rec); color:#fff; font-size:18px; }
+  .stopBtn[hidden] { display:none; }
+  .stopBtn .sq { width:14px; height:14px; border-radius:3px; background:#fff; }
+  .stopBtn b { font-variant-numeric:tabular-nums; }
   button, select, input { font:inherit; }
   button { min-height:48px; border-radius:12px; border:0; padding:0 14px; font-weight:600; background:var(--accent); color:var(--on-accent); }
   button.soft { background:var(--surface2); color:var(--fg); }
@@ -107,8 +114,9 @@
   <button id="themeBtn" class="chip icon" aria-label="Theme: auto">◐</button>
 </header>
 
-<section class="card staffCard">
-  <div class="staffHead"><span id="staffMode" class="badge">Live</span><div id="last" aria-live="polite"></div></div>
+<section class="card staffCard" id="staffCard">
+  <div class="staffHead"><span id="staffMode" class="badge">Live</span><div id="last" aria-live="polite"></div>
+    <button id="stopBtn" class="stopBtn" hidden aria-label="Stop recording"><span class="sq"></span>Stop <b id="stopTime">0:00</b></button></div>
   <div id="staffBox"><svg id="staff" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grand staff with the notes"></svg></div>
   <div class="legend"><span class="rh">● Right hand</span><span class="lh">● Left hand</span><span>▬ key held · ▭ pedal holds the sound</span></div>
   <div class="tools">
@@ -146,7 +154,7 @@
     <button data-src="synth" aria-pressed="false">Phone synth</button>
     <button data-src="kbd" aria-pressed="false">Keyboard</button>
   </div>
-  <label class="check"><input type="checkbox" id="callMode"> Try the phone speaker (call mode, test)</label>
+  <div class="hint" id="routeHint">With the cable in, the sound plays on the keyboard. Unplug the cable to hear it on the phone.</div>
   <div id="playStatus" class="status muted"></div>
   <div class="actions">
     <button id="shareBtn" class="full">Share</button>
@@ -186,7 +194,7 @@
   <details class="more"><summary>MIDI log</summary><pre id="log"></pre></details>
 </section>
 
-<footer class="ver">Version <span id="ver">20261220-2100</span></footer>
+<footer class="ver">Version <span id="ver">20261220-2119</span></footer>
 
 <script id="core">
 // CORE-BEGIN: pure logic, no DOM. app.test.js runs this block in node.
@@ -413,7 +421,53 @@ function pickShareable(files) {
   return { ok, skipped };
 }
 
-if (typeof module !== 'undefined') module.exports = { staffInfo, noteName, pitchName, addNote, releaseNote, pedalUp, applyMidi, columnsFromEvents, viewAt, layout, barOf, GEO,
+// ---- Shared notes: a staff image in rows, and a text note list that carries the exact .mid ----
+// Splits the columns into rows: each row is the longest run of columns that fits `width` SVG units.
+function sheetRows(columns, width, now, zoom = 1) {
+  const rows = [];
+  let cur = [];
+  for (const c of columns) {
+    if (cur.length && layout(cur.concat([c]), now, width, zoom).first > 0) { rows.push(cur); cur = []; }
+    cur.push(c);
+  }
+  if (cur.length) rows.push(cur);
+  return rows;
+}
+function toBase64(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+const MIDI_B64_BEGIN = '-----BEGIN MIDI BASE64-----', MIDI_B64_END = '-----END MIDI BASE64-----';
+// s = session, midi = bytes of the .mid file, data = the session JSON text.
+function notesText(s, opts, stem, midi, data) {
+  const tl = buildTimeline(s.events, s.durationMs).sort((a, b) => a.start - b.start || a.note - b.note);
+  const sec = ms => (ms / 1000).toFixed(3);
+  const rule = opts.mode === 'channel' ? 'left hand = MIDI channel ' + opts.lhChannel
+    : 'keys from ' + noteName(opts.split, 'solfege') + ' (' + noteName(opts.split, 'letter') + ') and up = right hand';
+  const out = ['Piano session: ' + s.name, 'Recorded: ' + s.created, 'Length: ' + sec(s.durationMs) + ' s, ' + tl.length + ' notes', 'Hand: R = right, L = left (' + rule + ')'];
+  if (s.audioStartMs != null) out.push('The sound file starts ' + Math.round(s.audioStartMs) + ' ms after time 0 of this list.');
+  out.push('Duration = until the sound stops (key release, or pedal release when the pedal holds the note).', '',
+    'time_s'.padStart(7) + '  ' + 'note'.padEnd(6) + ' ' + 'letter'.padEnd(7) + ' ' + 'duration_s'.padStart(10) + '  hand  velocity');
+  for (const n of tl) {
+    const hand = handFor(n.note, n.channel + 1, opts) === 'right' ? 'R' : 'L';
+    out.push(sec(n.start).padStart(7) + '  ' + noteName(n.note, 'solfege').padEnd(6) + ' ' + noteName(n.note, 'letter').padEnd(7) + ' ' +
+      sec(n.end - n.start).padStart(10) + '  ' + hand.padEnd(4) + '  ' + n.velocity);
+  }
+  const b64 = toBase64(midi).match(/.{1,76}/g) || [];
+  out.push('', 'MIDI file ' + stem + '.mid (' + midi.length + ' bytes), base64. Decode the lines between the markers to get the exact file.',
+    MIDI_B64_BEGIN, ...b64, MIDI_B64_END, '', 'Session data (JSON):', data, '');
+  return out.join('\n');
+}
+// Reads the .mid bytes back out of a notes text.
+function midiFromNotesText(text) {
+  const a = text.indexOf(MIDI_B64_BEGIN), b = text.indexOf(MIDI_B64_END);
+  if (a < 0 || b < a) return null;
+  const bin = atob(text.slice(a + MIDI_B64_BEGIN.length, b).replace(/\s+/g, ''));
+  return Uint8Array.from(bin, ch => ch.charCodeAt(0));
+}
+
+if (typeof module !== 'undefined') module.exports = { sheetRows, toBase64, notesText, midiFromNotesText, staffInfo, noteName, pitchName, addNote, releaseNote, pedalUp, applyMidi, columnsFromEvents, viewAt, layout, barOf, GEO,
   PPQ, TEMPO_US, vlq, msToTicks, closeHanging, buildTimeline, buildMidiFile, countNotes, formatTime, extForMime,
   fileStem, defaultName, safeName, stemFor, sessionMsFromAudio, audioSecFromSession, lowerBound, isShareable, pickShareable };
 // CORE-END
@@ -468,11 +522,13 @@ function drawLabel(parent, x, y, n, maxW) {
   if (est > maxW) { t.setAttribute('textLength', maxW); t.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
 }
 // Draws the columns at time `now`. cursor = draw the playback cursor. Returns true while a note sounds.
-function drawStaff(cols, now, cursor) {
-  const svg = $('staff');
+// target = { svg, width, all }: draw into another SVG, all = draw every column from the left edge (staff image).
+function drawStaff(cols, now, cursor, target) {
+  const svg = target ? target.svg : $('staff');
   // SVG units are 1/1.15 px, so heads and names draw 15% larger than 1 unit = 1 px.
-  const width = Math.round(($('staffBox').clientWidth || 380) / 1.15);
-  const L = layout(cols, now, width, ZOOMS[zoomIdx]);
+  const width = target ? target.width : Math.round(($('staffBox').clientWidth || 380) / 1.15);
+  const L = layout(cols, now, width, target ? 1 : ZOOMS[zoomIdx]);
+  if (target && target.all) { L.first = 0; L.offset = GEO.X0 + GEO.HEAD; }
   const shown = cols.slice(L.first);
   const maxLines = Math.max(1, ...shown.map(c => c.notes.length));
   const ys = shown.flatMap(c => c.notes.map(n => yOf(n.staff, n.pos)));
@@ -718,7 +774,9 @@ async function startRec() {
   if (!$('recName').value.trim()) $('recName').placeholder = defaultName(created);
   setStaffMode('live');
   say($('recStatus'), null, rec.recorder ? 'Recording notes and sound.' : 'Recording notes only. Tap Mic first to record the sound too.');
-  tickTimer = setInterval(() => { $('elapsed').textContent = formatTime(performance.now() - cur.t0); $('noteCount').textContent = countNotes(cur.events); }, 250);
+  $('stopTime').textContent = '0:00'; $('stopBtn').hidden = false;
+  window.scrollTo({ top: 0, behavior: 'smooth' }); // the staff is the first card; it also sticks under the top bar while recording
+  tickTimer = setInterval(() => { const t = formatTime(performance.now() - cur.t0); $('elapsed').textContent = t; $('stopTime').textContent = t; $('noteCount').textContent = countNotes(cur.events); }, 250);
 }
 async function stopRec() {
   const r = rec; rec = null;
@@ -726,7 +784,7 @@ async function stopRec() {
   const endMs = performance.now() - r.t0;
   if (r.recorder && r.recorder.state !== 'inactive') await new Promise(res => { r.recorder.onstop = res; r.recorder.stop(); });
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
-  $('recLabel').textContent = 'Record'; $('recBtn').classList.remove('on'); document.body.classList.remove('recording');
+  $('recLabel').textContent = 'Record'; $('recBtn').classList.remove('on'); document.body.classList.remove('recording'); $('stopBtn').hidden = true;
   $('micPick').disabled = false;
   const firstMidiMs = r.events.length ? r.events[0].t : null;
   const s = {
@@ -741,12 +799,18 @@ async function stopRec() {
   sessions.unshift(s);
   selectSession(s);
 }
-$('recBtn').onclick = () => { $('recBtn').disabled = true; (rec ? stopRec() : startRec()).finally(() => { $('recBtn').disabled = false; setStaffMode(staffMode); }); };
+function toggleRec() {
+  if ($('recBtn').disabled) return;
+  $('recBtn').disabled = $('stopBtn').disabled = true;
+  (rec ? stopRec() : startRec()).finally(() => { $('recBtn').disabled = $('stopBtn').disabled = false; setStaffMode(staffMode); });
+}
+$('recBtn').onclick = toggleRec;
+$('stopBtn').onclick = () => { if (rec) toggleRec(); };
 
 // ---------- Player ----------
 // One clock for sound and staff. player.T = ms on the session clock (the same clock as the MIDI events).
 const player = { s: null, cols: [], tl: [], evs: [], T: 0, playing: false, src: 'rec', audio: null, url: null,
-  ctx: null, gain: null, nodes: [], ctxStart: 0, wallStart: 0, startT: 0, ni: 0, ei: 0, timer: 0, raf: 0, callStream: null };
+  ctx: null, gain: null, nodes: [], ctxStart: 0, wallStart: 0, startT: 0, ni: 0, ei: 0, timer: 0, raf: 0, sheet: null };
 const LOOKAHEAD_MS = 150;
 function clockT() {
   const p = player;
@@ -791,6 +855,7 @@ function selectSession(s) {
   say($('playStatus'), null, '');
   updateSrcButtons(); showPos(); renderList();
   setStaffMode('play');
+  prepareSheet(s);
 }
 function showPos() {
   $('seek').value = Math.round(player.T);
@@ -838,25 +903,6 @@ function schedule() {
     }
   }
 }
-async function enterCallMode() {
-  // Shortcut: Chrome on Android sets MODE_IN_COMMUNICATION only for a mic opened with audio processing and
-  // routes output to the chosen communication device. Untested on the S24; remove it if it does not help.
-  closeMic('Mic closed for call-mode playback. Tap Mic to record again.');
-  const devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'audioinput');
-  const spk = devs.find(d => /speaker/i.test(d.label));
-  const audio = { echoCancellation: true };
-  if (spk) audio.deviceId = { exact: spk.deviceId };
-  player.callStream = await navigator.mediaDevices.getUserMedia({ audio });
-  if (player.ctx) { player.ctx.close(); player.ctx = null; }
-  newAudioElement(); // a new output stream opens in call mode
-  return spk ? spk.label : 'default input';
-}
-function leaveCallMode() {
-  if (!player.callStream) return;
-  player.callStream.getTracks().forEach(t => t.stop()); player.callStream = null;
-  if (player.ctx) { player.ctx.close(); player.ctx = null; }
-  newAudioElement();
-}
 async function startPlay() {
   const p = player;
   if (!p.s) return;
@@ -864,15 +910,8 @@ async function startPlay() {
   if (p.src === 'kbd' && !midiOut) { say($('playStatus'), false, 'Connect the keyboard first.'); return; }
   p.playing = true; $('playBtn').textContent = '❚❚'; $('playBtn').setAttribute('aria-label', 'Pause');
   // Synchronous part first, so the tap still counts as a user gesture for audio.
-  if (p.src === 'synth' && !$('callMode').checked) playCtx().resume();
-  if (p.src === 'rec' && !$('callMode').checked) { p.audio.currentTime = audioSecFromSession(p.T, p.s.audioStartMs); p.audio.play().catch(err => { say($('playStatus'), false, 'Cannot play the sound: ' + err.message); stopPlay(); }); }
-  if ($('callMode').checked) {
-    try { const dev = await enterCallMode(); say($('playStatus'), null, 'Call mode on (' + dev + '). The phone volume buttons now set the call volume.'); }
-    catch (err) { say($('playStatus'), false, 'Call mode failed: ' + err.message); }
-    if (!p.playing) return;
-    if (p.src === 'synth') await playCtx().resume();
-    if (p.src === 'rec') { p.audio.currentTime = audioSecFromSession(p.T, p.s.audioStartMs); await p.audio.play().catch(err => say($('playStatus'), false, 'Cannot play the sound: ' + err.message)); }
-  }
+  if (p.src === 'synth') playCtx().resume();
+  if (p.src === 'rec') { p.audio.currentTime = audioSecFromSession(p.T, p.s.audioStartMs); p.audio.play().catch(err => { say($('playStatus'), false, 'Cannot play the sound: ' + err.message); stopPlay(); }); }
   if (p.src === 'synth') {
     const ctx = playCtx();
     if (ctx.state !== 'running') await ctx.resume();
@@ -911,7 +950,6 @@ function stopPlay() {
     p.nodes = [];
   }
   if (p.src === 'kbd' && midiOut) { allNotesOffOut(); allNotesOffOut(performance.now() + LOOKAHEAD_MS + 30); } // the second set catches notes already queued
-  leaveCallMode();
   $('playBtn').textContent = '▶'; $('playBtn').setAttribute('aria-label', 'Play');
 }
 function seekTo(T) {
@@ -927,7 +965,6 @@ $('seek').onchange = e => seekTo(Number(e.target.value));
 for (const b of document.querySelectorAll('.seg button')) b.onclick = () => {
   const was = player.playing; stopPlay(); player.src = b.dataset.src; updateSrcButtons(); say($('playStatus'), null, ''); if (was) startPlay();
 };
-$('callMode').onchange = () => { if (player.playing) { stopPlay(); startPlay(); } };
 $('liveBtn').onclick = () => { stopPlay(); setStaffMode('live'); if (liveCols.length) showLast(liveCols[liveCols.length - 1].notes); else $('last').textContent = ''; };
 
 // ---------- Names, files, share ----------
@@ -940,14 +977,59 @@ $('playName').onchange = async () => {
 };
 function filesFor(s) {
   const stem = stemFor(s.name, new Date(s.created));
-  const mid = new File([buildMidiFile(s.events, s.durationMs)], stem + '.mid', { type: 'audio/midi' });
+  const midiBytes = buildMidiFile(s.events, s.durationMs);
+  const mid = new File([midiBytes], stem + '.mid', { type: 'audio/midi' });
   const snd = s.audio ? new File([s.audio], stem + '.' + extForMime(s.audioMime), { type: (s.audioMime || 'audio/webm').split(';')[0] }) : null;
   const meta = { name: s.name, created: s.created, durationMs: s.durationMs, ppq: PPQ, tempoUs: TEMPO_US, audioMime: s.audioMime,
     audioStartMs: s.audioStartMs, midiAfterAudioMs: s.midiAfterAudioMs, timeUnit: 'ms since session start', events: s.events, midiClock: s.clock };
   const text = JSON.stringify(meta);
   const json = new File([text], stem + '.json', { type: 'application/json' });
-  const txt = new File([text], stem + '-data.txt', { type: 'text/plain' }); // Web Share takes .txt, not .json
-  return { mid, snd, json, txt };
+  // Web Share on Android takes .txt and .png, not .mid or .json. The notes .txt carries the .mid bytes as base64.
+  const notes = new File([notesText(s, opts, stem, midiBytes, text)], stem + '-notes.txt', { type: 'text/plain' });
+  const sheet = player.sheet && player.sheet.key === sheetKey(s) ? new File([player.sheet.blob], stem + '-staff.png', { type: 'image/png' }) : null;
+  return { mid, snd, json, notes, sheet };
+}
+
+// ---------- Staff image of the whole session (PNG), made ahead so Share stays inside the tap ----------
+const SHEET_W = 900, SHEET_SCALE = 2, SHEET_MAX_ROWS = 40; // shortcut: rows after 40 are left out of the image; the notes .txt has them all
+const SHEET_COLORS = { fg: '#0f172a', staff: '#7d8799', rh: '#2563eb', lh: '#d9480f', accent: '#2563eb' };
+const sheetKey = s => s.id + '|' + opts.mode + '|' + opts.split + '|' + opts.lhChannel + '|' + opts.names + '|' + s.events.length;
+function sheetSvgText(s) {
+  const cols = columnsFromEvents(s.events, opts, s.durationMs);
+  const rows = sheetRows(cols, SHEET_W, s.durationMs);
+  const parts = [];
+  let y = 56;
+  for (const row of rows.slice(0, SHEET_MAX_ROWS)) {
+    const svg = document.createElementNS(SVGNS, 'svg');
+    drawStaff(row, s.durationMs, false, { svg, width: SHEET_W, all: true });
+    const [, top, , h] = svg.getAttribute('viewBox').split(' ').map(Number);
+    parts.push('<g transform="translate(0 ' + (y - top) + ')">' + svg.innerHTML + '</g>');
+    y += h + 10;
+  }
+  const esc = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  const head = esc(s.name) + ' · ' + formatTime(s.durationMs) + ' · ' + s.noteCount + ' notes' + (rows.length > SHEET_MAX_ROWS ? ' · first ' + SHEET_MAX_ROWS + ' of ' + rows.length + ' rows' : '');
+  const body = '<svg xmlns="' + SVGNS + '" width="' + SHEET_W * SHEET_SCALE + '" height="' + Math.ceil(y * SHEET_SCALE) + '" viewBox="0 0 ' + SHEET_W + ' ' + Math.ceil(y) + '" font-family="sans-serif">' +
+    '<rect width="100%" height="100%" fill="#ffffff"/><text x="10" y="26" font-size="18" font-weight="700" fill="#0f172a">' + head + '</text>' +
+    '<text x="10" y="46" font-size="12" fill="#2563eb">● Right hand</text><text x="100" y="46" font-size="12" fill="#d9480f">● Left hand</text>' + parts.join('') + '</svg>';
+  return { text: body.replace(/var\(--([a-z]+)\)/g, (m, k) => SHEET_COLORS[k] || '#000'), rows: rows.length };
+}
+async function sheetPng(s) {
+  const { text } = sheetSvgText(s);
+  const img = new Image();
+  img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(text);
+  await img.decode();
+  const c = document.createElement('canvas');
+  c.width = img.naturalWidth; c.height = img.naturalHeight;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0);
+  return new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('PNG failed')), 'image/png'));
+}
+function prepareSheet(s) {
+  if (!s) return;
+  const key = sheetKey(s);
+  if (player.sheet && player.sheet.key === key) return;
+  player.sheet = { key, blob: null };
+  sheetPng(s).then(blob => { if (player.sheet && player.sheet.key === key) player.sheet.blob = blob; })
+    .catch(err => { if (player.sheet && player.sheet.key === key) player.sheet = null; say($('playStatus'), false, 'The staff image failed: ' + err.message); });
 }
 function download(file) {
   const url = URL.createObjectURL(file), a = document.createElement('a');
@@ -955,21 +1037,21 @@ function download(file) {
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
 function saveAll(s, why) {
-  const f = filesFor(s);
-  [f.mid, f.snd, f.json].filter(Boolean).forEach(download);
-  say($('playStatus'), false, why + ' The files are in Downloads instead: ' + [f.mid, f.snd, f.json].filter(Boolean).map(x => x.name).join(', ') + '.');
+  const f = filesFor(s), all = [f.mid, f.snd, f.sheet, f.notes].filter(Boolean);
+  all.forEach(download);
+  say($('playStatus'), false, why + ' The files are in Downloads instead: ' + all.map(x => x.name).join(', ') + '.');
 }
 // navigator.share must run in the tap, before any await. The files are built from the session in memory.
 $('shareBtn').onclick = () => {
   const s = player.s; if (!s) return;
   const f = filesFor(s);
-  const { ok } = pickShareable([f.snd, f.txt].filter(Boolean));
+  const { ok } = pickShareable([f.snd, f.sheet, f.notes].filter(Boolean));
   if (!navigator.share || !ok.length) { saveAll(s, 'This browser cannot share files.'); return; }
   let can = true;
   try { if (navigator.canShare) can = navigator.canShare({ files: ok }); } catch (_) { can = false; }
   if (!can) { saveAll(s, 'This browser refused these files.'); return; }
   navigator.share({ files: ok, title: s.name }).then(() => {
-    say($('playStatus'), true, 'Shared ' + ok.map(x => x.name).join(' + ') + '. Android cannot share .mid files: tap "Save notes (.mid)" and share it from the Files app.');
+    say($('playStatus'), true, 'Shared ' + ok.map(x => x.name).join(' + ') + '. The notes .txt holds the exact .mid file (base64). For a real .mid file, tap "Save notes (.mid)".' + (f.sheet ? '' : ' The staff image was not ready yet: tap Share again in a moment.'));
   }).catch(err => {
     if (err.name === 'AbortError') { say($('playStatus'), null, 'Share cancelled.'); return; }
     saveAll(s, 'Share failed (' + err.name + ': ' + err.message + ').');
@@ -1021,7 +1103,7 @@ function updateMode() {
     ? 'Notes on the selected channel go to the left hand. Turn on SPLIT on the keyboard. The MIDI log shows the channel of each note.'
     : 'Keys from ' + noteName(opts.split, opts.names) + ' and up go to the right hand. Lower keys go to the left hand.';
 }
-function restaff() { rebuildPlayCols(); updateMode(); render(); } // new live notes and the whole session use the new hand rule
+function restaff() { rebuildPlayCols(); updateMode(); render(); prepareSheet(player.s); } // new live notes and the whole session use the new hand rule
 for (let c = 1; c <= 16; c++) { const o = document.createElement('option'); o.value = c; o.textContent = 'Left hand = channel ' + c; if (c === opts.lhChannel) o.selected = true; $('lhChannel').append(o); }
 $('lhChannel').onchange = () => { opts.lhChannel = Number($('lhChannel').value); restaff(); };
 $('handMode').onchange = restaff;
@@ -1029,7 +1111,7 @@ $('splitDown').onclick = () => { opts.split = Math.max(36, opts.split - 1); rest
 $('splitUp').onclick = () => { opts.split = Math.min(84, opts.split + 1); restaff(); };
 $('zoomOut').onclick = () => { zoomIdx = Math.max(0, zoomIdx - 1); updateMode(); render(); };
 $('zoomIn').onclick = () => { zoomIdx = Math.min(ZOOMS.length - 1, zoomIdx + 1); updateMode(); render(); };
-$('namesBtn').onclick = () => { opts.names = opts.names === 'letter' ? 'solfege' : 'letter'; updateMode(); $('last').textContent = ''; render(); };
+$('namesBtn').onclick = () => { opts.names = opts.names === 'letter' ? 'solfege' : 'letter'; updateMode(); $('last').textContent = ''; render(); prepareSheet(player.s); };
 $('clearBtn').onclick = () => { liveCols = []; logLines.length = 0; $('log').textContent = ''; $('last').textContent = ''; render(); };
 window.addEventListener('resize', render);
 $('ver').textContent = document.querySelector('meta[name="piano-tools-version"]').content;
