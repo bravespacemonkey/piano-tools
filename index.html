@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261220-2220">
+<meta name="piano-tools-version" content="20261220-2239">
 <title>Piano</title>
 <style>
   :root {
@@ -356,7 +356,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261220-2220</span></footer>
+<footer class="ver">Version <span id="ver">20261220-2239</span></footer>
 
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
 
@@ -493,7 +493,7 @@ function layout(columns, now, width, zoom = 1) {
     if (i > 0) {
       const p = columns[i - 1];
       const sounding = Math.min(c.t0 - p.t0, Math.max(0, lastEnd - p.t0));
-      xs.push(xs[i - 1] + Math.max(gap, sounding * k));
+      xs.push(xs[i - 1] + Math.max(c.slot || p.slot ? gap * 1.5 : gap, sounding * k)); // a rest column keeps room for a sharp
     } else xs.push(0);
     for (const n of c.notes) {
       const end = n.tEnd ?? now;
@@ -775,6 +775,18 @@ function xAtTime(cols, xs, t, k) {
   const f = (t - cols[i].t0) / Math.max(1, cols[i + 1].t0 - cols[i].t0);
   return xs[i] + f * (xs[i + 1] - xs[i]);
 }
+// Rests and tied heads need their own place: an empty column at each such time, unless a note column
+// starts within tol ms (then the mark shares that column). Returns new columns in time order; the input is not changed.
+function slotColumns(cols, times, tol = 45) {
+  const out = cols.slice();
+  for (const t of [...new Set(times.map(Math.round))].sort((a, b) => a - b)) {
+    let lo = 0, hi = out.length;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (out[m].t0 < t) lo = m + 1; else hi = m; }
+    const near = [out[lo - 1], out[lo]].some(c => c && Math.abs(c.t0 - t) <= tol);
+    if (!near) out.splice(lo, 0, { t0: t, notes: [], slot: true });
+  }
+  return out;
+}
 // Note-name labels: keep a label only when it does not touch the label before it.
 // items = [{ x, w }] in x order. Returns one boolean per item.
 function labelPlan(items, pad = 1.5) {
@@ -784,7 +796,7 @@ function labelPlan(items, pad = 1.5) {
 // Staff scale: 1.15 px per unit, smaller when the staff must fit a short view (landscape).
 const staffScale = (heightUnits, maxPx) => Math.max(0.6, Math.min(1.15, maxPx > 0 ? maxPx / heightUnits : 1.15));
 
-if (typeof module !== 'undefined') module.exports = { METRO_METERS, clampBpm, clickMs, clickLevel, tapTempo, rhythmOptions, glyphOf, valueTimes, xAtTime, labelPlan, staffScale, stripWindow, stripTime, stripPitch, parseRoute, migrateFolders, DEFAULT_FOLDER, DEFAULT_SETTINGS, ZOOMS, loadSettings, sheetRows, toBase64, notesText, midiFromNotesText, staffInfo, noteName, pitchName, addNote, releaseNote, pedalUp, applyMidi, columnsFromEvents, viewAt, layout, barOf, GEO,
+if (typeof module !== 'undefined') module.exports = { slotColumns, METRO_METERS, clampBpm, clickMs, clickLevel, tapTempo, rhythmOptions, glyphOf, valueTimes, xAtTime, labelPlan, staffScale, stripWindow, stripTime, stripPitch, parseRoute, migrateFolders, DEFAULT_FOLDER, DEFAULT_SETTINGS, ZOOMS, loadSettings, sheetRows, toBase64, notesText, midiFromNotesText, staffInfo, noteName, pitchName, addNote, releaseNote, pedalUp, applyMidi, columnsFromEvents, viewAt, layout, barOf, GEO,
   PPQ, TEMPO_US, vlq, msToTicks, closeHanging, buildTimeline, buildMidiFile, countNotes, formatTime, extForMime,
   fileStem, defaultName, safeName, stemFor, sessionMsFromAudio, audioSecFromSession, lowerBound, isShareable, pickShareable };
 // CORE-END
@@ -868,14 +880,20 @@ function drawStaff(cols, now, cursor, target, marks, again) {
   const svg = target ? target.svg : $('staff');
   const sc = target ? 1.15 : staffSc;
   const width = target ? target.width : Math.round(($('staffBox').clientWidth || 380) / sc);
+  if (marks) { // rests and tied heads get their own columns, so the layout gives them space (D2)
+    const t0 = cols.length ? cols[0].t0 - 1 : Infinity, times = [];
+    for (const r of marks.rests) for (const v of valueTimes(r, marks.qMs)) if (v.t >= t0 && v.t <= now) times.push(v.t);
+    for (const c of cols) for (const n of c.notes) { const rn = marks.byKey.get(n.midi + '|' + Math.round(n.t0)); if (rn && rn.value) for (const v of valueTimes(rn, marks.qMs).slice(1)) if (v.t <= now) times.push(v.t); }
+    cols = slotColumns(cols, times);
+  }
   const L = layout(cols, now, width, target ? 1 : ZOOMS[zoomIdx]);
   if (target && target.all) { L.first = 0; L.offset = GEO.X0 + GEO.HEAD; }
   const shown = cols.slice(L.first);
   const sx = shown.map((c, j) => L.xs[L.first + j] + L.offset);
   const ys = shown.flatMap(c => c.notes.map(n => yOf(n.staff, n.pos)));
   // Labels: skip a column's names when they would touch the names before them.
-  const labW = c => Math.max(...c.notes.map(n => pitchName(n.midi, opts.names).length * 5.4 + 5));
-  const plan = labelPlan(shown.map((c, j) => ({ x: sx[j], w: labW(c) })));
+  const labW = c => c.notes.length ? Math.max(...c.notes.map(n => pitchName(n.midi, opts.names).length * 5.4 + 5)) : 0;
+  const plan = labelPlan(shown.map((c, j) => ({ x: sx[j], w: labW(c) }))).map((ok, j) => ok && shown[j].notes.length > 0);
   const maxLines = Math.max(1, ...shown.filter((c, j) => plan[j]).map(c => c.notes.length));
   const top = Math.min(yOf('treble', 8) - (marks ? 40 : 34), ...ys.map(y => y - (marks ? 26 : 10)));
   const labelTop = Math.max(yOf('bass', 0) + 24, ...ys.map(y => y + (marks ? 26 : 14)));
@@ -947,7 +965,9 @@ function drawStaff(cols, now, cursor, target, marks, again) {
         let px = x;
         for (const v of vt.slice(1)) {
           if (v.t > now) break;
-          const tx = Math.max(px + 14, xAt(v.t));
+          let tx = Math.max(px + 14, xAt(v.t));
+          const at = shown.find((c, k) => Math.abs(sx[k] - tx) < 1 && c.notes.some(o => o.staff === staff && Math.abs(o.pos - n.pos) <= 1));
+          if (at) tx += 12; // a note of the same staff at this place: move the tied head beside it
           if (tx > width - 4) break;
           el('path', { d: `M${px + 4},${y + 5} Q${(px + tx) / 2},${y + 11} ${tx - 4},${y + 5}`, fill: 'none', stroke: color, 'stroke-width': 1.2, class: 'tie' }, g);
           el('ellipse', { cx: tx, cy: y, rx: 5.6, ry: 4.1, transform: `rotate(-20 ${tx} ${y})`, fill: v.g.hollow ? 'var(--paper)' : color, stroke: v.g.hollow ? color : 'none', 'stroke-width': v.g.hollow ? 1.8 : 0, class: 'tiedHead' }, g);
@@ -983,7 +1003,7 @@ function drawStaff(cols, now, cursor, target, marks, again) {
     const rg = el('g', { class: 'rests' }, svg);
     for (const r of mk.rests) for (const v of valueTimes(r, mk.qMs)) {
       if (v.t < t0 || v.t > now) continue;
-      const x = xAt(v.t) + 6;
+      const x = xAt(v.t);
       if (x > 50 && x < width - 6) drawRest(rg, x, r.hand === 'left' ? 'bass' : 'treble', v.g, 'var(--muted)');
     }
   }
