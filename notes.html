@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Piano notes</title>
+<style>
+  :root { --bg:#fff; --fg:#111; --card:#f3f4f6; --border:#d1d5db; --muted:#555; --ok:#15803d; --bad:#b91c1c; --accent:#1d4ed8;
+          --rh:#1d4ed8; --lh:#c2410c; --staff:#444; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#111; --fg:#eee; --card:#1f2937; --border:#374151; --muted:#aaa; --ok:#4ade80; --bad:#f87171; --accent:#60a5fa;
+            --rh:#60a5fa; --lh:#fb923c; --staff:#bbb; }
+  }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { background:var(--bg); color:var(--fg); font-family:system-ui,sans-serif; margin:0; padding:12px; line-height:1.4; }
+  h1 { font-size:20px; margin:0 0 10px; }
+  section { background:var(--card); color:var(--fg); border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px; }
+  button, select { font:inherit; font-size:16px; min-height:48px; border-radius:8px; }
+  button { background:var(--accent); color:var(--bg); border:0; padding:10px 14px; font-weight:600; }
+  button.secondary { background:transparent; color:var(--fg); border:1px solid var(--border); }
+  select { background:var(--bg); color:var(--fg); border:1px solid var(--border); padding:0 8px; }
+  .wide { width:100%; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:4px 0; border-bottom:1px solid var(--border); }
+  .row:last-child { border-bottom:0; }
+  .ok { color:var(--ok); font-weight:600; } .bad { color:var(--bad); font-weight:600; } .muted { color:var(--muted); }
+  .controls { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .controls > * { flex:1 1 auto; }
+  .split { display:flex; align-items:center; gap:6px; flex:0 0 auto; }
+  .split button { min-width:48px; padding:0; }
+  #splitName { min-width:3.2em; text-align:center; font-weight:700; font-variant-numeric:tabular-nums; }
+  #staffBox { width:100%; overflow:hidden; background:var(--bg); border-radius:8px; border:1px solid var(--border); }
+  #staff { display:block; width:100%; }
+  .legend { display:flex; gap:14px; font-size:14px; margin-top:6px; }
+  .rh { color:var(--rh); font-weight:700; } .lh { color:var(--lh); font-weight:700; }
+  #last { font-size:28px; font-weight:700; text-align:center; font-variant-numeric:tabular-nums; min-height:1.4em; }
+  #log { font-family:ui-monospace,monospace; font-size:13px; max-height:200px; overflow:auto; white-space:pre-wrap; margin:0; }
+  @media (orientation:landscape) and (min-width:640px) {
+    .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+    .grid section { margin-bottom:0; }
+  }
+</style>
+</head>
+<body>
+<h1>Piano notes</h1>
+
+<section>
+  <button id="midiBtn" class="wide">Connect to the keyboard</button>
+  <div id="midiStatus" class="muted" style="margin-top:6px">Not connected.</div>
+  <div id="inputs"></div>
+</section>
+
+<section>
+  <div id="staffBox"><svg id="staff" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grand staff with the notes you play"></svg></div>
+  <div class="legend"><span class="rh">● Right hand</span><span class="lh">● Left hand</span></div>
+  <div id="last" aria-live="polite"></div>
+  <div class="controls">
+    <select id="handMode" aria-label="How to choose the hand">
+      <option value="split">Hand by split point</option>
+      <option value="channel">Hand by MIDI channel</option>
+    </select>
+    <div class="split" id="splitCtl">
+      <button class="secondary" id="splitDown" aria-label="Move split point down">−</button>
+      <span id="splitName">C4</span>
+      <button class="secondary" id="splitUp" aria-label="Move split point up">+</button>
+    </div>
+    <select id="lhChannel" aria-label="Left-hand MIDI channel" hidden></select>
+    <button id="clearBtn" class="secondary">Clear</button>
+  </div>
+  <div class="muted" id="modeHint" style="font-size:13px;margin-top:6px"></div>
+</section>
+
+<div class="grid">
+<section>
+  <div class="row"><span>Notes played</span><span id="noteCount">0</span></div>
+  <div class="row"><span>Sustain pedal</span><span id="sustain">–</span></div>
+  <div class="row"><span>Tempo from MIDI clock</span><span id="bpm">no clock yet</span></div>
+</section>
+<section>
+  <pre id="log"></pre>
+</section>
+</div>
+
+<script>
+// CORE-START: pure functions, no DOM. notes.test.js runs this block in Node.
+const NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const LETTER_INDEX = [0,0,1,1,2,3,3,4,4,5,5,6]; // diatonic letter (C=0 .. B=6) for each pitch class
+const SHARP = [0,1,0,1,0,0,1,0,1,0,1,0];
+const noteName = n => NAMES[n % 12] + (Math.floor(n / 12) - 1);
+// Diatonic step: 7 per octave, C4 = 28. Staff bottom lines: treble E4 (30), bass G2 (18).
+const BOTTOM_STEP = { treble: 30, bass: 18 };
+
+function handFor(midi, channel, opts) {
+  if (opts.mode === 'channel') return channel === opts.lhChannel ? 'left' : 'right';
+  return midi >= opts.split ? 'right' : 'left';
+}
+
+// pos = steps above the staff's bottom line (0, 2, 4, 6, 8 are the 5 lines).
+// ledger = positions of the ledger lines the note needs.
+function staffInfo(midi, channel, opts) {
+  const pc = midi % 12, octave = Math.floor(midi / 12) - 1;
+  const hand = handFor(midi, channel, opts);
+  const staff = hand === 'right' ? 'treble' : 'bass';
+  const step = octave * 7 + LETTER_INDEX[pc];
+  const pos = step - BOTTOM_STEP[staff];
+  const ledger = [];
+  for (let p = -2; p >= pos; p -= 2) ledger.push(p);
+  for (let p = 10; p <= pos; p += 2) ledger.push(p);
+  return { midi, name: noteName(midi), sharp: SHARP[pc] === 1, hand, staff, step, pos, ledger };
+}
+
+// Add a note-on to the column list. A note within windowMs of a column's first note joins that column (a chord).
+function addNote(columns, midi, channel, t, opts, windowMs = 80) {
+  const last = columns[columns.length - 1];
+  const info = staffInfo(midi, channel, opts);
+  if (last && t - last.t0 <= windowMs) {
+    if (!last.notes.some(n => n.midi === midi && n.hand === info.hand)) last.notes.push(info);
+  } else {
+    columns.push({ t0: t, notes: [info] });
+  }
+  return columns;
+}
+// CORE-END
+
+const $ = id => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+const opts = { mode: 'split', split: 60, lhChannel: 3 };
+let columns = [];
+let noteCount = 0;
+
+// Layout (SVG units). One diatonic step = 5 units, line gap = 10.
+const STEP = 5, TREBLE_BOTTOM = 140, BASS_BOTTOM = 240, COL_W = 40, X0 = 62;
+const yOf = (staff, pos) => (staff === 'treble' ? TREBLE_BOTTOM : BASS_BOTTOM) - pos * STEP;
+
+function el(name, attrs, parent) {
+  const e = document.createElementNS(SVGNS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.append(e);
+  return e;
+}
+
+function drawClefs(svg) {
+  const g = el('g', { fill: 'none', stroke: 'var(--fg)', 'stroke-width': 2, 'stroke-linecap': 'round' }, svg);
+  // Treble clef, curl around the G4 line (top line of treble staff is y=100).
+  el('path', { transform: 'translate(8,100)',
+    d: 'M22,31 C16,31 15,24 21,23 C28,22 30,32 24,36 C16,40 8,32 12,24 C16,16 26,10 27,0 C28,-8 22,-12 20,-4 L21,46 C21,52 13,52 14,47' }, g);
+  // Bass clef, the dots sit around the F3 line (top line of bass staff is y=200).
+  el('path', { transform: 'translate(8,200)', d: 'M10,12 C10,3 23,2 26,9 C30,18 22,30 6,38' }, g);
+  const dots = el('g', { fill: 'var(--fg)' }, svg);
+  el('circle', { cx: 19, cy: 211, r: 3.2 }, dots);
+  el('circle', { cx: 39, cy: 205, r: 2 }, dots);
+  el('circle', { cx: 39, cy: 215, r: 2 }, dots);
+}
+
+function render() {
+  const svg = $('staff');
+  const width = Math.max(300, Math.round($('staffBox').clientWidth || 360));
+  const maxCols = Math.max(1, Math.floor((width - X0 - 10) / COL_W));
+  const shown = columns.slice(-maxCols);
+  const maxLines = Math.max(1, ...shown.map(c => c.notes.length));
+  // Fit the height to the notes on screen: room for the clefs, plus any high or low ledger lines.
+  const ys = shown.flatMap(c => c.notes.map(n => yOf(n.staff, n.pos)));
+  const top = Math.min(yOf('treble', 8) - 30, ...ys.map(y => y - 10));
+  const labelTop = Math.max(yOf('bass', 0) + 24, ...ys.map(y => y + 14));
+  const height = labelTop - top + 12 * maxLines + 6;
+  svg.setAttribute('viewBox', `0 ${top} ${width} ${height}`);
+  svg.setAttribute('height', height);
+  svg.textContent = '';
+
+  const lines = el('g', { stroke: 'var(--staff)', 'stroke-width': 1 }, svg);
+  for (const staff of ['treble', 'bass'])
+    for (let p = 0; p <= 8; p += 2) { const y = yOf(staff, p); el('line', { x1: 4, x2: width - 4, y1: y, y2: y }, lines); }
+  el('line', { x1: 4, x2: 4, y1: yOf('treble', 8), y2: yOf('bass', 0), stroke: 'var(--staff)', 'stroke-width': 2 }, svg);
+  drawClefs(svg);
+
+  shown.forEach((col, i) => {
+    const cx = X0 + i * COL_W + COL_W / 2;
+    const g = el('g', {}, svg);
+    for (const staff of ['treble', 'bass']) {
+      const notes = col.notes.filter(n => n.staff === staff).sort((a, b) => a.pos - b.pos);
+      const ledgers = new Set();
+      let prevPos = null, prevShift = false, sharpIdx = 0;
+      for (const n of notes) {
+        // Seconds in a chord: shift the upper head to the right so the heads do not overlap.
+        const shift = prevPos !== null && n.pos - prevPos === 1 && !prevShift;
+        const x = cx + (shift ? 9 : 0);
+        n.ledger.forEach(p => ledgers.add(p + ':' + (shift ? 1 : 0)));
+        const y = yOf(staff, n.pos);
+        const color = n.hand === 'right' ? 'var(--rh)' : 'var(--lh)';
+        el('ellipse', { cx: x, cy: y, rx: 5.6, ry: 4.2, transform: `rotate(-20 ${x} ${y})`, fill: color }, g);
+        if (n.sharp) {
+          const t = el('text', { x: cx - 9 - (sharpIdx % 2) * 8, y: y + 4, 'text-anchor': 'end', 'font-size': 13, 'font-weight': 700, fill: color }, g);
+          t.textContent = '#';
+          sharpIdx++;
+        }
+        prevPos = n.pos; prevShift = shift;
+      }
+      for (const key of ledgers) {
+        const [p, s] = key.split(':').map(Number);
+        const y = yOf(staff, p), x = cx + (s ? 9 : 0);
+        el('line', { x1: x - 9, x2: x + 9, y1: y, y2: y, stroke: 'var(--staff)', 'stroke-width': 1.2 }, g);
+      }
+    }
+    // Note names under the staff, highest first, colored by hand.
+    [...col.notes].sort((a, b) => b.midi - a.midi).forEach((n, k) => {
+      const t = el('text', { x: cx, y: labelTop + 12 * k + 10, 'text-anchor': 'middle', 'font-size': 11,
+        fill: n.hand === 'right' ? 'var(--rh)' : 'var(--lh)' }, g);
+      t.textContent = n.name;
+    });
+  });
+}
+
+const logLines = [];
+function log(text) {
+  logLines.unshift(new Date().toLocaleTimeString() + '  ' + text);
+  if (logLines.length > 60) logLines.pop();
+  $('log').textContent = logLines.join('\n');
+}
+
+const ticks = [];
+function onClock(t) {
+  ticks.push(t);
+  if (ticks.length > 49) ticks.shift();
+  if (ticks.length >= 25) {
+    const avg = (ticks[ticks.length - 1] - ticks[0]) / (ticks.length - 1);
+    $('bpm').textContent = (60000 / (avg * 24)).toFixed(1) + ' BPM';
+  }
+}
+
+function onNoteOn(midi, velocity, ch, t) {
+  addNote(columns, midi, ch, t, opts);
+  if (columns.length > 400) columns = columns.slice(-200);
+  noteCount++;
+  $('noteCount').textContent = noteCount;
+  const col = columns[columns.length - 1];
+  $('last').textContent = [...col.notes].sort((a, b) => a.midi - b.midi).map(n => n.name).join(' ');
+  log('note ON   ' + noteName(midi).padEnd(4) + ' velocity ' + velocity + '  ch ' + ch);
+  render();
+}
+
+function onMessage(e) {
+  const d = e.data, status = d[0];
+  if (status === 0xF8) { onClock(e.timeStamp); return; }
+  if (status === 0xFE) return;
+  if (status === 0xFA) { log('START'); return; }
+  if (status === 0xFC) { log('STOP'); return; }
+  const type = status & 0xF0, ch = (status & 0x0F) + 1;
+  if (type === 0x90 && d[2] > 0) {
+    onNoteOn(d[1], d[2], ch, e.timeStamp);
+  } else if (type === 0x80 || type === 0x90) {
+    // Note off: nothing to draw.
+  } else if (type === 0xB0 && d[1] === 64) {
+    $('sustain').textContent = d[2] >= 64 ? 'down' : 'up';
+    log('sustain ' + (d[2] >= 64 ? 'down' : 'up'));
+  } else if (type === 0xC0) {
+    log('voice change ' + d[1] + '  ch ' + ch);
+  }
+}
+
+function showInputs(access) {
+  const inputs = Array.from(access.inputs.values());
+  $('inputs').innerHTML = '';
+  inputs.forEach(input => {
+    input.onmidimessage = onMessage;
+    const row = document.createElement('div');
+    row.className = 'row';
+    const name = document.createElement('span');
+    name.textContent = input.name || 'unnamed input';
+    const state = document.createElement('span');
+    state.textContent = input.state;
+    state.className = input.state === 'connected' ? 'ok' : 'bad';
+    row.append(name, state);
+    $('inputs').append(row);
+  });
+  if (inputs.length) {
+    $('midiStatus').textContent = 'The phone sees the keyboard. Play a key.';
+    $('midiStatus').className = 'ok';
+  } else {
+    $('midiStatus').textContent = 'Chrome has MIDI permission, but the phone sees no MIDI device. Check the cable and the adapter.';
+    $('midiStatus').className = 'bad';
+  }
+}
+
+const hasMidi = 'requestMIDIAccess' in navigator;
+if (!hasMidi) {
+  $('midiStatus').textContent = 'This browser cannot use Web MIDI here. Use Chrome on Android and open the page from an https address.';
+  $('midiStatus').className = 'bad';
+}
+$('midiBtn').onclick = async () => {
+  if (!hasMidi) return;
+  try {
+    const access = await navigator.requestMIDIAccess({ sysex: false });
+    showInputs(access);
+    access.onstatechange = () => showInputs(access);
+  } catch (err) {
+    $('midiStatus').textContent = 'MIDI permission failed: ' + err.message;
+    $('midiStatus').className = 'bad';
+  }
+};
+
+function updateMode() {
+  opts.mode = $('handMode').value;
+  const byChannel = opts.mode === 'channel';
+  $('splitCtl').hidden = byChannel;
+  $('lhChannel').hidden = !byChannel;
+  $('splitName').textContent = noteName(opts.split);
+  $('modeHint').textContent = byChannel
+    ? 'Notes on the selected channel go to the left hand. Turn on SPLIT on the keyboard. The log shows the channel of each note, so you can check which channel the left-hand voice uses.'
+    : 'Keys from ' + noteName(opts.split) + ' and up go to the right hand. Lower keys go to the left hand.';
+}
+for (let c = 1; c <= 16; c++) {
+  const o = document.createElement('option');
+  o.value = c; o.textContent = 'Left hand = channel ' + c;
+  if (c === opts.lhChannel) o.selected = true;
+  $('lhChannel').append(o);
+}
+$('lhChannel').onchange = () => { opts.lhChannel = Number($('lhChannel').value); };
+$('handMode').onchange = updateMode;
+$('splitDown').onclick = () => { opts.split = Math.max(36, opts.split - 1); updateMode(); };
+$('splitUp').onclick = () => { opts.split = Math.min(84, opts.split + 1); updateMode(); };
+$('clearBtn').onclick = () => {
+  columns = []; noteCount = 0; logLines.length = 0;
+  $('noteCount').textContent = '0'; $('log').textContent = ''; $('last').textContent = '';
+  render();
+};
+window.addEventListener('resize', render);
+updateMode();
+render();
+
+// Test hook: feed raw MIDI bytes, for example window.injectMidi([0x90, 60, 100], 1000).
+window.injectMidi = (bytes, t) => onMessage({ data: Uint8Array.from(bytes), timeStamp: t ?? performance.now() });
+</script>
+</body>
+</html>
