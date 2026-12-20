@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261220-2119">
+<meta name="piano-tools-version" content="20261220-2153">
 <title>Piano</title>
 <style>
   :root {
@@ -29,7 +29,7 @@
   html, body { background:var(--bg); color:var(--fg); }
   body { font:16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin:0; padding:0 10px calc(16px + env(safe-area-inset-bottom)); max-width:760px; margin-inline:auto; -webkit-tap-highlight-color:transparent; }
   .top { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:8px; padding:10px 0 8px; background:var(--bg); }
-  .top h1 { font-size:20px; margin:0 auto 0 2px; letter-spacing:.2px; }
+  .top h1 { font-size:20px; margin:0 auto 0 2px; letter-spacing:.2px; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .chip { display:inline-flex; align-items:center; gap:6px; min-height:44px; padding:0 14px; border-radius:22px; border:1px solid var(--line); background:var(--surface); color:var(--fg); font:inherit; font-size:15px; font-weight:600; }
   .chip .led { width:10px; height:10px; border-radius:50%; background:var(--muted); opacity:.5; }
   .chip.on .led { background:var(--ok); opacity:1; }
@@ -37,13 +37,9 @@
   .card { background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:12px; margin-bottom:12px; }
   .card h2 { font-size:15px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); margin:2px 2px 10px; }
   body.recording .staffCard { border-color:var(--rec); box-shadow:0 0 0 2px color-mix(in srgb, var(--rec) 35%, transparent); }
-  /* While recording, the staff and its Stop button stay on screen under the top bar. */
+  /* While recording, the staff stays on screen under the top bar. */
   .staffCard { scroll-margin-top:66px; }
   body.recording .staffCard { position:sticky; top:62px; z-index:4; }
-  .stopBtn { display:flex; align-items:center; gap:8px; min-height:52px; padding:0 18px; border-radius:26px; background:var(--rec); color:#fff; font-size:18px; }
-  .stopBtn[hidden] { display:none; }
-  .stopBtn .sq { width:14px; height:14px; border-radius:3px; background:#fff; }
-  .stopBtn b { font-variant-numeric:tabular-nums; }
   button, select, input { font:inherit; }
   button { min-height:48px; border-radius:12px; border:0; padding:0 14px; font-weight:600; background:var(--accent); color:var(--on-accent); }
   button.soft { background:var(--surface2); color:var(--fg); }
@@ -71,9 +67,6 @@
   .rh { color:var(--rh); font-weight:700; } .lh { color:var(--lh); font-weight:700; }
   details.more { width:100%; } details.more summary { cursor:pointer; color:var(--muted); font-size:14px; padding:8px 4px; }
   details.more .inner { display:grid; gap:8px; padding:4px 0; }
-  .recBtn { width:100%; min-height:68px; font-size:21px; display:flex; align-items:center; justify-content:center; gap:12px; background:var(--rec); color:#fff; margin-top:10px; }
-  .recBtn .dot { width:18px; height:18px; border-radius:50%; background:#fff; }
-  .recBtn.on .dot { border-radius:4px; animation:pulse 1s infinite; }
   @keyframes pulse { 50% { opacity:.35; } }
   .stats { display:grid; grid-template-columns:1fr 1fr 1.4fr; gap:8px; margin-top:10px; align-items:center; text-align:center; font-variant-numeric:tabular-nums; }
   .stats b { display:block; font-size:26px; }
@@ -91,11 +84,6 @@
   .check input { width:22px; height:22px; accent-color:var(--accent); }
   .actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:10px; }
   .actions .full { grid-column:1 / -1; }
-  .sess { display:flex; align-items:center; gap:10px; width:100%; min-height:60px; padding:8px 10px; border-radius:12px; background:transparent; color:var(--fg); text-align:left; border:1px solid transparent; }
-  .sess + .sess { margin-top:4px; }
-  .sess.sel { background:var(--surface2); border-color:var(--accent); }
-  .sess .nm { font-weight:600; display:block; } .sess .sub { font-size:13px; color:var(--muted); font-weight:400; display:block; }
-  .sess .go { margin-left:auto; color:var(--accent); font-size:20px; }
   .row { display:flex; justify-content:space-between; gap:10px; padding:8px 2px; border-bottom:1px solid var(--line); }
   .row:last-of-type { border-bottom:0; }
   .hint { font-size:13px; color:var(--muted); margin:6px 2px; }
@@ -104,46 +92,88 @@
   @media (orientation:landscape) and (min-width:700px) {
     .cols { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:start; }
   }
+  /* ---- Round 5: menu, screens, overview strip, floating Record button, dialogs ---- */
+  body { padding-bottom:calc(112px + env(safe-area-inset-bottom)); }
+  .menu { position:fixed; top:60px; left:max(10px, calc(50% - 370px)); z-index:30; min-width:230px; background:var(--surface); border:1px solid var(--line); border-radius:16px; padding:6px; box-shadow:0 12px 32px rgba(0,0,0,.35); display:grid; gap:2px; }
+  .menu a { display:flex; align-items:center; gap:12px; min-height:52px; padding:0 14px; border-radius:12px; color:var(--fg); text-decoration:none; font-weight:600; font-size:17px; }
+  .menu a[aria-current="page"] { background:var(--surface2); color:var(--accent); }
+  .menu .mi { width:24px; text-align:center; font-size:19px; }
+  a { color:var(--accent); }
+  .strip { position:relative; height:48px; margin-top:8px; border-radius:10px; background:var(--surface2); border:1px solid var(--line); overflow:hidden; touch-action:none; cursor:pointer; }
+  .strip canvas { position:absolute; inset:0; width:100%; height:100%; }
+  .stripWin { position:absolute; top:0; bottom:0; border:2px solid var(--accent); border-radius:8px; background:color-mix(in srgb, var(--accent) 16%, transparent); pointer-events:none; }
+  .tools { justify-content:flex-end; }
+  .tools .legend { margin:0 auto 0 2px; font-size:12px; }
+  .fab { position:fixed; left:50%; bottom:calc(18px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:25; width:78px; height:78px; border-radius:50%; padding:0;
+    display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; background:var(--rec); color:#fff;
+    font-size:13px; font-weight:800; letter-spacing:.6px; font-variant-numeric:tabular-nums; box-shadow:0 8px 22px rgba(0,0,0,.35), 0 0 0 5px var(--bg); }
+  .fab .ic { width:22px; height:22px; border-radius:50%; background:#fff; }
+  .fab.on .ic { width:20px; height:20px; border-radius:5px; animation:pulse 1s infinite; }
+  .fab:disabled { opacity:.7; }
+  .nameRow { display:flex; align-items:center; gap:8px; }
+  .nameRow h3 { margin:0 auto 0 2px; font-size:19px; overflow-wrap:anywhere; }
+  button.small { min-height:44px; font-size:14px; padding:0 12px; }
+  button.wide { width:100%; margin-top:8px; }
+  .crumbs { display:flex; align-items:center; gap:4px; padding:4px 4px 10px; font-size:15px; color:var(--muted); }
+  .crumbs a { font-weight:600; text-decoration:none; }
+  .frow { display:flex; align-items:center; gap:12px; min-height:60px; padding:8px 10px; border-radius:12px; color:var(--fg); text-decoration:none; }
+  .frow + .frow { border-top:1px solid var(--line); }
+  .frow .fic { font-size:22px; width:28px; text-align:center; }
+  .frow .nm { font-weight:600; }
+  .frow .cnt { margin-left:auto; font-size:13px; color:var(--muted); }
+  .frow .go { color:var(--accent); font-size:22px; }
+  .sess { display:flex; align-items:center; gap:4px; min-height:64px; padding:4px; border-radius:12px; border:1px solid transparent; }
+  .sess + .sess { margin-top:4px; }
+  .sess.sel { background:var(--surface2); border-color:var(--accent); }
+  .sess .open { flex:1; min-width:0; display:block; text-align:left; background:transparent; color:var(--fg); padding:6px 8px; }
+  .sess .nm { font-weight:600; display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sess .sub { font-size:13px; color:var(--muted); font-weight:400; display:block; }
+  .sess .ib { width:48px; padding:0; background:var(--surface2); color:var(--fg); font-size:20px; }
+  .lbl { font-size:14px; color:var(--muted); margin:12px 2px 6px; }
+  .lbl:first-of-type { margin-top:0; }
+  .seg.two { grid-template-columns:1fr 1fr; }
+  #themeSeg, #namesSeg { margin-top:0; }
+  .step { width:max-content; }
+  .dlg { border:1px solid var(--line); border-radius:18px; background:var(--surface); color:var(--fg); padding:16px; width:min(92vw, 420px); }
+  .dlg::backdrop { background:rgba(0,0,0,.5); }
+  .dlg h3 { margin:0 0 12px; font-size:18px; }
+  .dlgBtns { display:flex; flex-direction:row-reverse; gap:8px; margin-top:14px; }
+  .dlgBtns button { flex:1; }
+  .sheet { margin-bottom:0; border-radius:18px 18px 0 0; width:min(100vw, 520px); max-width:100vw; }
+  .actList { display:grid; gap:8px; }
+  .actList button { width:100%; text-align:left; }
 </style>
 </head>
 <body>
 <header class="top">
-  <h1>Piano</h1>
+  <button id="menuBtn" class="chip icon" aria-label="Menu" aria-expanded="false" aria-controls="menu">☰</button>
+  <h1 id="title">Piano</h1>
   <button id="midiBtn" class="chip" aria-label="Connect the keyboard"><span class="led"></span>Keyboard</button>
   <button id="micBtn" class="chip" aria-label="Connect the microphone"><span class="led"></span>Mic</button>
-  <button id="themeBtn" class="chip icon" aria-label="Theme: auto">◐</button>
 </header>
+<nav id="menu" class="menu" hidden aria-label="Screens">
+  <a href="#/" data-screen="main"><span class="mi">♪</span>Play and record</a>
+  <a href="#/sessions" data-screen="sessions"><span class="mi">▤</span>Sessions</a>
+  <a href="#/settings" data-screen="settings"><span class="mi">⚙</span>Settings</a>
+</nav>
 
+<main id="scrMain" data-screen="main">
 <section class="card staffCard" id="staffCard">
-  <div class="staffHead"><span id="staffMode" class="badge">Live</span><div id="last" aria-live="polite"></div>
-    <button id="stopBtn" class="stopBtn" hidden aria-label="Stop recording"><span class="sq"></span>Stop <b id="stopTime">0:00</b></button></div>
+  <div class="staffHead"><span id="staffMode" class="badge">Live</span><div id="last" aria-live="polite"></div></div>
   <div id="staffBox"><svg id="staff" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grand staff with the notes"></svg></div>
-  <div class="legend"><span class="rh">● Right hand</span><span class="lh">● Left hand</span><span>▬ key held · ▭ pedal holds the sound</span></div>
+  <div id="strip" class="strip" role="slider" aria-label="Whole session overview. Tap or drag to move." tabindex="0">
+    <canvas id="stripCv"></canvas><div id="stripWin" class="stripWin"></div>
+  </div>
   <div class="tools">
-    <button id="namesBtn" class="soft" aria-label="Switch note names">Do Re Mi</button>
-    <div class="step" aria-label="Note spacing"><span class="cap">Space</span>
-      <button id="zoomOut" aria-label="Notes closer together">−</button><span id="zoomName">×1</span><button id="zoomIn" aria-label="Notes further apart">+</button></div>
+    <span class="legend"><span class="rh">● Right</span><span class="lh">● Left</span><span>▬ held · ▭ pedal</span></span>
     <button id="liveBtn" class="soft" hidden>Back to live</button>
     <button id="clearBtn" class="soft">Clear</button>
-    <details class="more"><summary>Hands</summary>
-      <div class="inner">
-        <select id="handMode" aria-label="How to choose the hand">
-          <option value="split">Hand by split point</option>
-          <option value="channel">Hand by MIDI channel</option>
-        </select>
-        <div class="step" id="splitCtl"><span class="cap">Split</span>
-          <button id="splitDown" aria-label="Move split point down">−</button><span id="splitName">Do4</span><button id="splitUp" aria-label="Move split point up">+</button></div>
-        <select id="lhChannel" aria-label="Left-hand MIDI channel" hidden></select>
-        <div class="hint" id="modeHint"></div>
-      </div>
-    </details>
   </div>
 </section>
 
 <div class="cols">
 <section class="card" id="playerCard" hidden>
-  <h2>Session</h2>
-  <input type="text" id="playName" aria-label="Session name" maxlength="60" autocomplete="off">
+  <div class="nameRow"><h3 id="playTitle"></h3><button id="renameBtn" class="soft small" aria-label="Rename this session">✎ Rename</button></div>
   <div class="hint" id="playInfo"></div>
   <div class="transport">
     <button id="playBtn" class="playBtn" aria-label="Play">▶</button>
@@ -167,34 +197,100 @@
 <section class="card" id="recCard">
   <h2>Record</h2>
   <input type="text" id="recName" aria-label="Session name" placeholder="Session name" maxlength="60" autocomplete="off">
-  <button id="recBtn" class="recBtn"><span class="dot"></span><span id="recLabel">Record</span></button>
+  <div class="hint">Saves in <a id="recFolder" href="#/sessions/default">My sessions</a>. Tap the red button to record.</div>
   <div class="stats">
     <div><b id="elapsed">0:00</b><span>time</span></div>
     <div><b id="noteCount">0</b><span>notes</span></div>
     <div><div id="meter" aria-label="Microphone level"><div></div></div><span>mic level</span></div>
   </div>
-  <select id="micPick" hidden aria-label="Audio input" style="margin-top:10px"></select>
   <div id="midiStatus" class="status muted">Tap Keyboard to connect.</div>
   <div id="micStatus" class="status muted">Tap Mic to record the sound too.</div>
   <div id="recStatus" class="status muted"></div>
 </section>
 </div>
+</main>
 
-<section class="card">
-  <h2>Sessions</h2>
-  <div id="list"><div class="muted">No sessions yet.</div></div>
-</section>
+<main id="scrSessions" data-screen="sessions" hidden>
+  <nav class="crumbs" aria-label="Folder path"><a href="#/sessions">All folders</a><span id="crumbSep" hidden> › </span><span id="crumbFolder"></span></nav>
+  <section class="card" id="folderView">
+    <div id="folderList"></div>
+    <button id="newFolderBtn" class="soft wide">＋ New folder</button>
+  </section>
+  <section class="card" id="sessView" hidden>
+    <div class="nameRow"><h3 id="folderTitle"></h3>
+      <button id="renameFolderBtn" class="soft small" aria-label="Rename this folder">✎ Rename</button>
+      <button id="delFolderBtn" class="danger small" aria-label="Delete this folder">Delete</button></div>
+    <div id="list"><div class="muted">No sessions yet.</div></div>
+    <div id="listStatus" class="status muted"></div>
+  </section>
+</main>
 
-<section class="card">
-  <h2>Keyboard</h2>
-  <div class="row"><span>Sustain pedal</span><span id="sustain">–</span></div>
-  <div class="row"><span>Keyboard tempo setting</span><span id="bpm">no MIDI clock</span></div>
-  <div class="row"><span>Style start / stop</span><span id="transport">–</span></div>
-  <div class="hint">The keyboard sends its tempo setting as MIDI clock. The METRONOME button sends no MIDI message, so the page cannot show the metronome beats. The click is in the sound recording when the mic hears it.</div>
-  <details class="more"><summary>MIDI log</summary><pre id="log"></pre></details>
-</section>
+<main id="scrSettings" data-screen="settings" hidden>
+  <section class="card">
+    <h2>Look</h2>
+    <div class="lbl">Theme</div>
+    <div class="seg" id="themeSeg" role="group" aria-label="Theme">
+      <button data-theme="auto" aria-pressed="true">◐ Auto</button><button data-theme="dark" aria-pressed="false">☾ Dark</button><button data-theme="light" aria-pressed="false">☀ Light</button>
+    </div>
+    <div class="lbl">Note names</div>
+    <div class="seg two" id="namesSeg" role="group" aria-label="Note names">
+      <button data-names="solfege" aria-pressed="true">Do Re Mi</button><button data-names="letter" aria-pressed="false">C D E</button>
+    </div>
+    <div class="lbl">Note spacing</div>
+    <div class="step" aria-label="Note spacing">
+      <button id="zoomOut" aria-label="Notes closer together">−</button><span id="zoomName">×0.75</span><button id="zoomIn" aria-label="Notes further apart">+</button></div>
+  </section>
+  <section class="card">
+    <h2>Hands</h2>
+    <select id="handMode" aria-label="How to choose the hand">
+      <option value="split">Hand by split point</option>
+      <option value="channel">Hand by MIDI channel</option>
+    </select>
+    <div class="step" id="splitCtl" style="margin-top:8px"><span class="cap">Split</span>
+      <button id="splitDown" aria-label="Move split point down">−</button><span id="splitName">Do4</span><button id="splitUp" aria-label="Move split point up">+</button></div>
+    <select id="lhChannel" aria-label="Left-hand MIDI channel" hidden style="margin-top:8px"></select>
+    <div class="hint" id="modeHint"></div>
+  </section>
+  <section class="card">
+    <h2>Microphone</h2>
+    <select id="micPick" hidden aria-label="Audio input"></select>
+    <div class="hint" id="micHint">Tap Mic at the top to choose the input.</div>
+  </section>
+  <section class="card">
+    <h2>Keyboard</h2>
+    <div class="row"><span>Sustain pedal</span><span id="sustain">–</span></div>
+    <div class="row"><span>Keyboard tempo setting</span><span id="bpm">no MIDI clock</span></div>
+    <div class="row"><span>Style start / stop</span><span id="transport">–</span></div>
+    <div class="hint">The keyboard sends its tempo setting as MIDI clock. The METRONOME button sends no MIDI message, so the page cannot show the metronome beats. The click is in the sound recording when the mic hears it.</div>
+    <details class="more"><summary>MIDI log</summary><pre id="log"></pre></details>
+  </section>
+</main>
 
-<footer class="ver">Version <span id="ver">20261220-2119</span></footer>
+<footer class="ver">Version <span id="ver">20261220-2153</span></footer>
+
+<button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
+
+<dialog id="askDlg" class="dlg">
+  <form method="dialog">
+    <h3 id="askTitle"></h3>
+    <input type="text" id="askInput" maxlength="60" autocomplete="off" aria-label="Name">
+    <select id="askSelect" hidden aria-label="Folder"></select>
+    <div class="dlgBtns"><button value="ok" id="askOk">Save</button><button value="cancel" class="soft" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
+<dialog id="actDlg" class="dlg sheet">
+  <h3 id="actTitle"></h3>
+  <div class="actList">
+    <button data-act="play">▶ Play</button>
+    <button data-act="rename" class="soft">✎ Rename</button>
+    <button data-act="move" class="soft">▤ Move to folder</button>
+    <button data-act="share" class="soft">Share</button>
+    <button data-act="mid" class="soft">Save notes (.mid)</button>
+    <button data-act="delete" class="danger">Delete</button>
+    <button data-act="cancel" class="soft">Cancel</button>
+  </div>
+</dialog>
+
 
 <script id="core">
 // CORE-BEGIN: pure logic, no DOM. app.test.js runs this block in node.
@@ -467,7 +563,58 @@ function midiFromNotesText(text) {
   return Uint8Array.from(bin, ch => ch.charCodeAt(0));
 }
 
-if (typeof module !== 'undefined') module.exports = { sheetRows, toBase64, notesText, midiFromNotesText, staffInfo, noteName, pitchName, addNote, releaseNote, pedalUp, applyMidi, columnsFromEvents, viewAt, layout, barOf, GEO,
+// ---- Overview strip: all notes in miniature, with a focus window on what the big staff shows ----
+// Time range [t0, t1] maps to 0..1 across the strip. The window [a, b] is clamped into the strip and
+// is at least minFrac wide, so a short view still shows. It keeps its right edge when it can (live: at the end).
+function stripWindow(t0, t1, a, b, minFrac = 0.03) {
+  const span = Math.max(1, t1 - t0);
+  let r = Math.min(1, Math.max(0, (b - t0) / span)), l = Math.min(r, Math.max(0, (a - t0) / span));
+  if (r - l < minFrac) { l = Math.max(0, r - minFrac); r = Math.min(1, l + minFrac); }
+  return { left: l, width: r - l };
+}
+const stripTime = (t0, t1, frac) => t0 + Math.min(1, Math.max(0, frac)) * (t1 - t0);
+// Pitch range of the strip: the notes played, with 3 keys of room, at least 2 octaves.
+function stripPitch(columns) {
+  let lo = 127, hi = 0;
+  for (const c of columns) for (const n of c.notes) { lo = Math.min(lo, n.midi); hi = Math.max(hi, n.midi); }
+  if (lo > hi) { lo = 60; hi = 60; } // no notes: 2 octaves around Do4
+  lo -= 3; hi += 3;
+  if (hi - lo < 24) { const mid = (lo + hi) / 2; lo = Math.round(mid - 12); hi = lo + 24; }
+  return { lo, hi };
+}
+
+// ---- Hash routes: #/ (play and record), #/sessions, #/sessions/<folder id>, #/settings ----
+function parseRoute(hash) {
+  const parts = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
+  if (parts[0] === 'sessions') return { screen: 'sessions', folder: parts[1] || null };
+  if (parts[0] === 'settings') return { screen: 'settings' };
+  return { screen: 'main' };
+}
+
+// ---- Folders and settings ----
+const DEFAULT_FOLDER = { id: 'default', name: 'My sessions' };
+// Sessions with no folder, or with a folder that is gone, go to the default folder. Returns the sessions that changed.
+function migrateFolders(sessions, folders) {
+  const ids = new Set(folders.map(f => f.id).concat(DEFAULT_FOLDER.id)), changed = [];
+  for (const s of sessions) if (!ids.has(s.folder)) { s.folder = DEFAULT_FOLDER.id; changed.push(s); }
+  return changed;
+}
+const DEFAULT_SETTINGS = { names: 'solfege', zoom: 0.75, mode: 'split', split: 60, lhChannel: 3 };
+const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
+// Stored settings merged on the defaults. A bad or unknown value falls back to its default.
+function loadSettings(text) {
+  let s = {};
+  try { s = JSON.parse(text || '{}') || {}; } catch (_) { s = {}; }
+  const out = Object.assign({}, DEFAULT_SETTINGS);
+  if (s.names === 'letter' || s.names === 'solfege') out.names = s.names;
+  if (ZOOMS.includes(s.zoom)) out.zoom = s.zoom;
+  if (s.mode === 'split' || s.mode === 'channel') out.mode = s.mode;
+  if (Number.isInteger(s.split) && s.split >= 36 && s.split <= 84) out.split = s.split;
+  if (Number.isInteger(s.lhChannel) && s.lhChannel >= 1 && s.lhChannel <= 16) out.lhChannel = s.lhChannel;
+  return out;
+}
+
+if (typeof module !== 'undefined') module.exports = { stripWindow, stripTime, stripPitch, parseRoute, migrateFolders, DEFAULT_FOLDER, DEFAULT_SETTINGS, ZOOMS, loadSettings, sheetRows, toBase64, notesText, midiFromNotesText, staffInfo, noteName, pitchName, addNote, releaseNote, pedalUp, applyMidi, columnsFromEvents, viewAt, layout, barOf, GEO,
   PPQ, TEMPO_US, vlq, msToTicks, closeHanging, buildTimeline, buildMidiFile, countNotes, formatTime, extForMime,
   fileStem, defaultName, safeName, stemFor, sessionMsFromAudio, audioSecFromSession, lowerBound, isShareable, pickShareable };
 // CORE-END
@@ -477,20 +624,22 @@ if (typeof module !== 'undefined') module.exports = { sheetRows, toBase64, notes
 const $ = id => document.getElementById(id);
 const say = (el, good, text) => { el.textContent = text; el.className = 'status ' + (good === null ? 'muted' : good ? 'ok' : 'bad'); };
 const SVGNS = 'http://www.w3.org/2000/svg';
-const opts = { mode: 'split', split: 60, lhChannel: 3, names: 'solfege' };
-const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3];
-let zoomIdx = 2;
+// Settings live in localStorage ('piano-settings'); the defaults are in DEFAULT_SETTINGS (spacing ×0.75).
+const settings = loadSettings(localStorage.getItem('piano-settings'));
+const opts = { mode: settings.mode, split: settings.split, lhChannel: settings.lhChannel, names: settings.names };
+let zoomIdx = ZOOMS.indexOf(settings.zoom);
+function saveSettings() {
+  localStorage.setItem('piano-settings', JSON.stringify({ names: opts.names, zoom: ZOOMS[zoomIdx], mode: opts.mode, split: opts.split, lhChannel: opts.lhChannel }));
+}
 
 // ---------- Theme ----------
-const THEMES = ['auto', 'dark', 'light'];
 function applyTheme(t) {
   if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.dataset.theme = t;
-  $('themeBtn').textContent = { auto: '◐', dark: '☾', light: '☀' }[t];
-  $('themeBtn').setAttribute('aria-label', 'Theme: ' + t);
+  for (const b of document.querySelectorAll('#themeSeg button')) b.setAttribute('aria-pressed', String(b.dataset.theme === t));
+  strip.key = null;
 }
 let theme = localStorage.getItem('piano-theme') || 'auto';
-applyTheme(theme);
-$('themeBtn').onclick = () => { theme = THEMES[(THEMES.indexOf(theme) + 1) % 3]; localStorage.setItem('piano-theme', theme); applyTheme(theme); };
+for (const b of document.querySelectorAll('#themeSeg button')) b.onclick = () => { theme = b.dataset.theme; localStorage.setItem('piano-theme', theme); applyTheme(theme); render(); };
 
 // ---------- Staff drawing ----------
 const STEP = 5, TREBLE_BOTTOM = 140, BASS_BOTTOM = 240, LABEL_LINE = 11;
@@ -521,7 +670,8 @@ function drawLabel(parent, x, y, n, maxW) {
   const est = pitchName(n.midi, opts.names).length * 5.4 + 4;
   if (est > maxW) { t.setAttribute('textLength', maxW); t.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
 }
-// Draws the columns at time `now`. cursor = draw the playback cursor. Returns true while a note sounds.
+// Draws the columns at time `now`. cursor = draw the playback cursor.
+// Returns { sounding: a note still sounds, firstT: start time of the first column on screen, cut: older columns are off screen }.
 // target = { svg, width, all }: draw into another SVG, all = draw every column from the left edge (staff image).
 function drawStaff(cols, now, cursor, target) {
   const svg = target ? target.svg : $('staff');
@@ -581,31 +731,103 @@ function drawStaff(cols, now, cursor, target) {
     const x = Math.min(width - 3, L.right + L.offset + 4);
     el('line', { x1: x, x2: x, y1: yOf('treble', 8) - 14, y2: yOf('bass', 0) + 14, stroke: 'var(--accent)', 'stroke-width': 2, 'stroke-linecap': 'round', id: 'cursor' }, svg);
   }
-  return anySounding;
+  return { sounding: anySounding, firstT: shown.length ? shown[0].t0 : null, cut: L.first > 0 };
 }
+
+// ---------- Overview strip ----------
+// The canvas holds every note in miniature (time across, pitch up). The window div marks what the big staff shows.
+const strip = { key: null, t0: 0, t1: 1, drag: null };
+function cssVar(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function drawStrip(cols, t0, t1, a, b, key, nowT) {
+  const box = $('strip'), cv = $('stripCv'), dpr = window.devicePixelRatio || 1;
+  const w = Math.round((box.clientWidth || 340) * dpr), h = Math.round((box.clientHeight || 48) * dpr);
+  const k = key + '|' + w + '|' + h + '|' + t0 + '|' + t1;
+  if (strip.key !== k) {
+    strip.key = k;
+    cv.width = w; cv.height = h;
+    const g = cv.getContext('2d'), span = Math.max(1, t1 - t0), { lo, hi } = stripPitch(cols);
+    const rowH = Math.max(2 * dpr, (h - 4 * dpr) / (hi - lo));
+    const col = { right: cssVar('--rh') || '#2563eb', left: cssVar('--lh') || '#d9480f' };
+    g.clearRect(0, 0, w, h);
+    let count = 0;
+    for (const c of cols) for (const n of c.notes) {
+      const x0 = (n.t0 - t0) / span * w, x1 = ((n.tEnd ?? nowT) - t0) / span * w;
+      const y = 2 * dpr + (hi - n.midi) / (hi - lo) * (h - 4 * dpr - rowH);
+      g.fillStyle = col[n.hand]; g.fillRect(x0, y, Math.max(1.5 * dpr, x1 - x0), rowH);
+      count++;
+    }
+    box.dataset.notes = count;
+  }
+  strip.t0 = t0; strip.t1 = t1;
+  const win = stripWindow(t0, t1, a, b);
+  $('stripWin').style.left = (win.left * 100).toFixed(2) + '%';
+  $('stripWin').style.width = (win.width * 100).toFixed(2) + '%';
+  box.setAttribute('aria-valuenow', Math.round(b - t0));
+}
+function stripPointT(e) {
+  const r = $('strip').getBoundingClientRect();
+  return { t: stripTime(strip.t0, strip.t1, (e.clientX - r.left) / r.width), frac: (e.clientX - r.left) / r.width };
+}
+// Playback: tap or drag seeks. Live: tap or drag scrolls the big staff back in time; the right end returns to now.
+function stripMove(e) {
+  const { t, frac } = stripPointT(e);
+  if (staffMode === 'play') { player.T = Math.max(0, Math.min(t, player.s.durationMs)); showPos(); }
+  else { liveEnd = frac >= 0.98 ? null : t; updateLiveBtn(); render(); }
+}
+$('strip').onpointerdown = e => {
+  e.preventDefault();
+  try { $('strip').setPointerCapture(e.pointerId); } catch (_) {}
+  strip.drag = { was: player.playing };
+  if (staffMode === 'play') stopPlay();
+  stripMove(e);
+};
+$('strip').onpointermove = e => { if (strip.drag) stripMove(e); };
+$('strip').onpointerup = $('strip').onpointercancel = () => {
+  const d = strip.drag; strip.drag = null;
+  if (d && d.was && staffMode === 'play') startPlay();
+};
 
 // What the staff shows: 'live' (MIDI from the keyboard) or 'play' (the selected session at player.T).
 let staffMode = 'live';
 let liveCols = [];
+let liveEnd = null; // live view scrolled back to this time; null = now
 const liveState = { pedal: false };
 let liveAnim = 0;
 function render() {
   cancelAnimationFrame(liveAnim);
   if (staffMode === 'play') {
     const v = viewAt(player.cols, player.T);
-    drawStaff(v, player.T, true);
+    const r = drawStaff(v, player.T, true);
     if (v.length) showLast(v[v.length - 1].notes); else $('last').textContent = '';
+    const dur = player.s ? player.s.durationMs : 1;
+    const truncated = v.length && player.cols.length && v[0] !== player.cols[0] && v[0].t0 > player.cols[0].t0;
+    drawStrip(player.cols, 0, dur, r.cut || truncated ? r.firstT : 0, player.T, 'play|' + (player.s && player.s.id) + '|' + opts.mode + opts.split + opts.lhChannel, dur);
     return;
   }
-  const sounding = drawStaff(liveCols, performance.now(), false);
-  if (sounding) liveAnim = requestAnimationFrame(render);
+  const now = performance.now();
+  const T = liveEnd == null ? now : liveEnd;
+  const cols = liveEnd == null ? liveCols : viewAt(liveCols, liveEnd, 400);
+  const shown = cols.slice(-300);
+  const r = drawStaff(shown, T, liveEnd != null);
+  // Strip range: from the recording start (or the first live note) to now while recording, else to the last sound.
+  let end = now;
+  if (!rec) { end = 0; for (const c of liveCols.slice(-20)) for (const n of c.notes) end = Math.max(end, n.tEnd ?? now); if (!liveCols.length) end = now; }
+  const start = rec ? rec.t0 : liveCols.length ? liveCols[0].t0 : end - 1;
+  const a = r.cut || shown.length < cols.length ? r.firstT : start;
+  drawStrip(liveCols, start, Math.max(end, start + 1), a, liveEnd == null ? end : liveEnd, 'live|' + liveCols.length + '|' + Math.floor(end / 100), now);
+  if (r.sounding && liveEnd == null) liveAnim = requestAnimationFrame(render);
+}
+function updateLiveBtn() {
+  $('liveBtn').hidden = !(staffMode === 'play' || liveEnd != null);
+  $('liveBtn').textContent = staffMode === 'play' ? 'Back to live' : 'Back to now';
 }
 function setStaffMode(mode) {
   staffMode = mode;
+  if (mode === 'play') liveEnd = null;
   const b = $('staffMode');
   b.className = 'badge' + (rec ? ' rec' : mode === 'play' ? ' play' : '');
   b.textContent = rec ? '● Rec' : mode === 'play' ? 'Playback' : 'Live';
-  $('liveBtn').hidden = mode !== 'play';
+  updateLiveBtn();
   render();
 }
 function showLast(notes) {
@@ -645,10 +867,11 @@ function onMessage(e) {
   if (status >= 0xF0) return;
   if (rec) { rec.events.push({ t: t - rec.t0, d }); }
   const kind = applyMidi(liveCols, d, t, opts, liveState);
-  if (liveCols.length > 400) liveCols = liveCols.slice(-200);
+  if (!rec && liveCols.length > 400) liveCols = liveCols.slice(-200); // while recording, keep every column for the strip
   const ch = (status & 0x0F) + 1;
   if (kind === 'on') {
     log('note ON   ' + noteName(d[1], opts.names).padEnd(5) + ' velocity ' + d[2] + '  ch ' + ch);
+    if (liveEnd != null) { liveEnd = null; updateLiveBtn(); }
     if (staffMode === 'live') showLast(liveCols[liveCols.length - 1].notes);
     if (staffMode === 'play' && !player.playing) setStaffMode('live');
   } else if (kind === 'off') log('note OFF  ' + noteName(d[1], opts.names) + (liveState.pedal ? ' (pedal holds the sound)' : ''));
@@ -697,7 +920,8 @@ async function openMic(deviceId) {
     if (track.getSettings && d.deviceId === track.getSettings().deviceId) o.selected = true;
     pick.append(o);
   });
-  pick.hidden = devices.length < 2;
+  pick.hidden = devices.length === 0;
+  $('micHint').textContent = devices.length > 1 ? 'Pick the input to record from.' : 'This phone has one input: ' + (track.label || 'unknown input') + '.';
 }
 function closeMic(reason) {
   if (!micStream) return;
@@ -722,30 +946,39 @@ $('micBtn').onclick = async () => {
 $('micPick').onchange = async e => { if (rec) return; try { await openMic(e.target.value); } catch (err) { say($('micStatus'), false, 'Mic failed: ' + err.message); } };
 if (navigator.mediaDevices) navigator.mediaDevices.ondevicechange = () => { if (micStream && !rec) openMic().catch(() => {}); };
 
-// ---------- IndexedDB ----------
-const DB_NAME = 'piano-sessions', STORE = 'sessions';
+// ---------- IndexedDB: 'sessions' (since v1) and 'folders' (new in v2) ----------
+const DB_NAME = 'piano-sessions', STORE = 'sessions', FSTORE = 'folders';
+let dbOpen = null;
 function openDb() {
-  return new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 1);
-    req.onupgradeneeded = () => req.result.createObjectStore(STORE, { keyPath: 'id' });
-    req.onsuccess = () => resolve(req.result);
-    req.onerror = () => reject(req.error);
+  if (!dbOpen) dbOpen = new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, 2);
+    req.onupgradeneeded = () => {
+      const db = req.result;
+      if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
+      if (!db.objectStoreNames.contains(FSTORE)) db.createObjectStore(FSTORE, { keyPath: 'id' });
+    };
+    req.onsuccess = () => { const db = req.result; db.onversionchange = () => { db.close(); dbOpen = null; }; resolve(db); };
+    req.onerror = () => { dbOpen = null; reject(req.error); };
   });
+  return dbOpen;
 }
-async function dbDo(mode, fn) {
+async function dbDo(store, mode, fn) {
   const db = await openDb();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(STORE, mode);
-    const req = fn(tx.objectStore(STORE));
+    const tx = db.transaction(store, mode);
+    const req = fn(tx.objectStore(store));
     tx.oncomplete = () => resolve(req && req.result);
     tx.onerror = () => reject(tx.error);
   });
 }
-const dbPut = s => dbDo('readwrite', st => st.put(s));
-const dbDel = id => dbDo('readwrite', st => st.delete(id));
-const dbAll = () => dbDo('readonly', st => st.getAll());
+const dbPut = s => dbDo(STORE, 'readwrite', st => st.put(s));
+const dbDel = id => dbDo(STORE, 'readwrite', st => st.delete(id));
+const dbAll = () => dbDo(STORE, 'readonly', st => st.getAll());
+const dbPutFolder = f => dbDo(FSTORE, 'readwrite', st => st.put(f));
+const dbDelFolder = id => dbDo(FSTORE, 'readwrite', st => st.delete(id));
+const dbAllFolders = () => dbDo(FSTORE, 'readonly', st => st.getAll());
 
-// ---------- Recording ----------
+// ---------- Recording (the floating button) ----------
 function bestMime() {
   if (!window.MediaRecorder) return null;
   return ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
@@ -753,9 +986,15 @@ function bestMime() {
 let wakeLock = null, tickTimer = null;
 async function lockScreen() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (_) { wakeLock = null; } }
 document.addEventListener('visibilitychange', () => { if (rec && document.visibilityState === 'visible') lockScreen(); });
+function setFab(on) {
+  $('fab').classList.toggle('on', on);
+  $('fab').setAttribute('aria-label', on ? 'Stop recording' : 'Record');
+  $('fabTime').textContent = on ? '0:00' : 'REC';
+}
 
 async function startRec() {
   stopPlay();
+  if (route.screen !== 'main') location.hash = '#/';
   const created = new Date();
   rec = { id: created.getTime(), created, t0: performance.now(), events: [], clock: [], chunks: [], audioStartMs: null, recorder: null, mime: null };
   const cur = rec; // the last chunk arrives after Stop clears rec
@@ -767,16 +1006,19 @@ async function startRec() {
     r.onstart = () => { cur.audioStartMs = performance.now() - cur.t0; };
     r.start(1000);
   }
-  liveCols = []; render();
-  await lockScreen();
-  $('recLabel').textContent = 'Stop'; $('recBtn').classList.add('on'); document.body.classList.add('recording');
+  liveCols = []; liveEnd = null;
+  setFab(true); document.body.classList.add('recording');
   $('micPick').disabled = true;
   if (!$('recName').value.trim()) $('recName').placeholder = defaultName(created);
   setStaffMode('live');
   say($('recStatus'), null, rec.recorder ? 'Recording notes and sound.' : 'Recording notes only. Tap Mic first to record the sound too.');
-  $('stopTime').textContent = '0:00'; $('stopBtn').hidden = false;
   window.scrollTo({ top: 0, behavior: 'smooth' }); // the staff is the first card; it also sticks under the top bar while recording
-  tickTimer = setInterval(() => { const t = formatTime(performance.now() - cur.t0); $('elapsed').textContent = t; $('stopTime').textContent = t; $('noteCount').textContent = countNotes(cur.events); }, 250);
+  tickTimer = setInterval(() => {
+    const t = formatTime(performance.now() - cur.t0);
+    $('elapsed').textContent = t; $('fabTime').textContent = t; $('noteCount').textContent = countNotes(cur.events);
+    if (staffMode === 'live' && rec) render(); // the strip grows with the time
+  }, 250);
+  await lockScreen();
 }
 async function stopRec() {
   const r = rec; rec = null;
@@ -784,33 +1026,32 @@ async function stopRec() {
   const endMs = performance.now() - r.t0;
   if (r.recorder && r.recorder.state !== 'inactive') await new Promise(res => { r.recorder.onstop = res; r.recorder.stop(); });
   if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
-  $('recLabel').textContent = 'Record'; $('recBtn').classList.remove('on'); document.body.classList.remove('recording'); $('stopBtn').hidden = true;
+  setFab(false); document.body.classList.remove('recording');
   $('micPick').disabled = false;
   const firstMidiMs = r.events.length ? r.events[0].t : null;
   const s = {
-    id: r.id, created: r.created.toISOString(), name: $('recName').value.trim() || defaultName(r.created),
+    id: r.id, created: r.created.toISOString(), name: $('recName').value.trim() || defaultName(r.created), folder: recFolder(),
     durationMs: endMs, noteCount: countNotes(r.events), events: r.events, clock: r.clock,
     audio: r.chunks.length ? new Blob(r.chunks, { type: r.mime }) : null, audioMime: r.mime, audioStartMs: r.audioStartMs,
     midiAfterAudioMs: firstMidiMs !== null && r.audioStartMs !== null ? firstMidiMs - r.audioStartMs : null
   };
   $('recName').value = ''; $('recName').placeholder = 'Session name';
-  try { await dbPut(s); say($('recStatus'), true, 'Saved "' + s.name + '": ' + formatTime(endMs) + ', ' + s.noteCount + ' notes.'); }
+  try { await dbPut(s); say($('recStatus'), true, 'Saved "' + s.name + '" in ' + folderName(s.folder) + ': ' + formatTime(endMs) + ', ' + s.noteCount + ' notes.'); }
   catch (err) { say($('recStatus'), false, 'Could not save in the browser: ' + err.message + '. Use the save buttons now.'); }
   sessions.unshift(s);
   selectSession(s);
 }
 function toggleRec() {
-  if ($('recBtn').disabled) return;
-  $('recBtn').disabled = $('stopBtn').disabled = true;
-  (rec ? stopRec() : startRec()).finally(() => { $('recBtn').disabled = $('stopBtn').disabled = false; setStaffMode(staffMode); });
+  if ($('fab').disabled) return;
+  $('fab').disabled = true;
+  (rec ? stopRec() : startRec()).finally(() => { $('fab').disabled = false; setStaffMode(staffMode); });
 }
-$('recBtn').onclick = toggleRec;
-$('stopBtn').onclick = () => { if (rec) toggleRec(); };
+$('fab').onclick = toggleRec;
 
 // ---------- Player ----------
 // One clock for sound and staff. player.T = ms on the session clock (the same clock as the MIDI events).
 const player = { s: null, cols: [], tl: [], evs: [], T: 0, playing: false, src: 'rec', audio: null, url: null,
-  ctx: null, gain: null, nodes: [], ctxStart: 0, wallStart: 0, startT: 0, ni: 0, ei: 0, timer: 0, raf: 0, sheet: null };
+  ctx: null, gain: null, nodes: [], ctxStart: 0, wallStart: 0, startT: 0, ni: 0, ei: 0, timer: 0, raf: 0 };
 const LOOKAHEAD_MS = 150;
 function clockT() {
   const p = player;
@@ -818,10 +1059,10 @@ function clockT() {
   if (p.src === 'synth') return p.startT + (p.ctx.currentTime - p.ctxStart) * 1000;
   return p.startT + (performance.now() - p.wallStart);
 }
-function rebuildPlayCols() { if (player.s) player.cols = columnsFromEvents(player.s.events, opts, player.s.durationMs); }
+function rebuildPlayCols() { if (player.s) player.cols = columnsFromEvents(player.s.events, opts, player.s.durationMs); strip.key = null; }
 function updateSrcButtons() {
   const s = player.s;
-  for (const b of document.querySelectorAll('.seg button')) {
+  for (const b of document.querySelectorAll('#playerCard .seg button')) {
     const src = b.dataset.src;
     b.setAttribute('aria-pressed', String(src === player.src));
     b.disabled = (src === 'rec' && !(s && s.audio)) || (src === 'kbd' && !midiOut);
@@ -837,6 +1078,15 @@ function newAudioElement() {
   player.audio.preload = 'auto';
   player.audio.onended = () => { if (player.playing && player.src === 'rec') { stopPlay(); player.T = player.s.durationMs; showPos(); } };
 }
+function sessionInfo(s) {
+  const d = new Date(s.created);
+  return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' + formatTime(s.durationMs) + ' · ' + s.noteCount + ' notes' + (s.audio ? '' : ' · no sound');
+}
+function showPlayerHead() {
+  const s = player.s; if (!s) return;
+  $('playTitle').textContent = s.name;
+  $('playInfo').textContent = sessionInfo(s) + ' · ' + folderName(s.folder);
+}
 function selectSession(s) {
   stopPlay();
   player.s = s; player.T = 0;
@@ -846,14 +1096,12 @@ function selectSession(s) {
   newAudioElement();
   if (player.src === 'rec' && !s.audio) player.src = 'synth';
   $('playerCard').hidden = false;
-  $('playName').value = s.name || defaultName(new Date(s.created));
-  const d = new Date(s.created);
-  $('playInfo').textContent = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' · ' + formatTime(s.durationMs) + ' · ' + s.noteCount + ' notes' + (s.audio ? '' : ' · no sound');
+  showPlayerHead();
   $('seek').max = Math.max(10, Math.round(s.durationMs));
   $('tEnd').textContent = formatTime(s.durationMs);
   $('saveSnd').disabled = !s.audio;
   say($('playStatus'), null, '');
-  updateSrcButtons(); showPos(); renderList();
+  updateSrcButtons(); showPos(); renderLists();
   setStaffMode('play');
   prepareSheet(s);
 }
@@ -962,19 +1210,41 @@ function seekTo(T) {
 $('playBtn').onclick = () => { if (player.playing) stopPlay(); else startPlay(); };
 $('seek').oninput = e => { if (player.playing) stopPlay(); player.T = Number(e.target.value); $('tNow').textContent = formatTime(player.T); setStaffMode('play'); };
 $('seek').onchange = e => seekTo(Number(e.target.value));
-for (const b of document.querySelectorAll('.seg button')) b.onclick = () => {
+for (const b of document.querySelectorAll('#playerCard .seg button')) b.onclick = () => {
   const was = player.playing; stopPlay(); player.src = b.dataset.src; updateSrcButtons(); say($('playStatus'), null, ''); if (was) startPlay();
 };
-$('liveBtn').onclick = () => { stopPlay(); setStaffMode('live'); if (liveCols.length) showLast(liveCols[liveCols.length - 1].notes); else $('last').textContent = ''; };
+$('liveBtn').onclick = () => {
+  if (staffMode === 'play') { stopPlay(); setStaffMode('live'); if (liveCols.length) showLast(liveCols[liveCols.length - 1].notes); else $('last').textContent = ''; }
+  else { liveEnd = null; updateLiveBtn(); render(); }
+};
+
+// ---------- Text and folder dialogs ----------
+// ask({ title, value, ok }) asks for a text; ask({ title, value, ok, choices: [{id, name}] }) asks for one choice.
+// Resolves with the text or the chosen id, or null on Cancel.
+function ask({ title, value = '', ok = 'Save', choices = null }) {
+  const d = $('askDlg'), inp = $('askInput'), sel = $('askSelect');
+  $('askTitle').textContent = title; $('askOk').textContent = ok;
+  inp.hidden = !!choices; sel.hidden = !choices;
+  if (choices) {
+    sel.innerHTML = '';
+    for (const c of choices) { const o = document.createElement('option'); o.value = c.id; o.textContent = c.name; o.selected = c.id === value; sel.append(o); }
+  } else inp.value = value;
+  d.returnValue = '';
+  d.showModal();
+  if (!choices) { inp.focus(); inp.select(); }
+  return new Promise(res => { d.onclose = () => res(d.returnValue === 'ok' ? (choices ? sel.value : inp.value) : null); });
+}
 
 // ---------- Names, files, share ----------
-$('playName').onchange = async () => {
-  const s = player.s; if (!s) return;
-  s.name = $('playName').value.trim() || defaultName(new Date(s.created));
-  $('playName').value = s.name;
+async function renameSession(s) {
+  const v = await ask({ title: 'Rename session', value: s.name, ok: 'Save' });
+  if (v == null) return;
+  s.name = v.trim() || defaultName(new Date(s.created));
   try { await dbPut(s); } catch (err) { say($('playStatus'), false, 'Could not save the name: ' + err.message); }
-  renderList();
-};
+  if (player.s === s) { showPlayerHead(); prepareSheet(s); }
+  renderLists();
+}
+$('renameBtn').onclick = () => player.s && renameSession(player.s);
 function filesFor(s) {
   const stem = stemFor(s.name, new Date(s.created));
   const midiBytes = buildMidiFile(s.events, s.durationMs);
@@ -986,14 +1256,17 @@ function filesFor(s) {
   const json = new File([text], stem + '.json', { type: 'application/json' });
   // Web Share on Android takes .txt and .png, not .mid or .json. The notes .txt carries the .mid bytes as base64.
   const notes = new File([notesText(s, opts, stem, midiBytes, text)], stem + '-notes.txt', { type: 'text/plain' });
-  const sheet = player.sheet && player.sheet.key === sheetKey(s) ? new File([player.sheet.blob], stem + '-staff.png', { type: 'image/png' }) : null;
+  const blob = sheetBlob(s);
+  const sheet = blob ? new File([blob], stem + '-staff.png', { type: 'image/png' }) : null;
   return { mid, snd, json, notes, sheet };
 }
 
 // ---------- Staff image of the whole session (PNG), made ahead so Share stays inside the tap ----------
 const SHEET_W = 900, SHEET_SCALE = 2, SHEET_MAX_ROWS = 40; // shortcut: rows after 40 are left out of the image; the notes .txt has them all
 const SHEET_COLORS = { fg: '#0f172a', staff: '#7d8799', rh: '#2563eb', lh: '#d9480f', accent: '#2563eb' };
-const sheetKey = s => s.id + '|' + opts.mode + '|' + opts.split + '|' + opts.lhChannel + '|' + opts.names + '|' + s.events.length;
+const sheetKey = s => s.id + '|' + s.name + '|' + opts.mode + '|' + opts.split + '|' + opts.lhChannel + '|' + opts.names + '|' + s.events.length;
+const sheets = new Map(); // sheetKey -> { blob }; the last 4 sessions
+const sheetBlob = s => { const e = sheets.get(sheetKey(s)); return e ? e.blob : null; };
 function sheetSvgText(s) {
   const cols = columnsFromEvents(s.events, opts, s.durationMs);
   const rows = sheetRows(cols, SHEET_W, s.durationMs);
@@ -1026,97 +1299,229 @@ async function sheetPng(s) {
 function prepareSheet(s) {
   if (!s) return;
   const key = sheetKey(s);
-  if (player.sheet && player.sheet.key === key) return;
-  player.sheet = { key, blob: null };
-  sheetPng(s).then(blob => { if (player.sheet && player.sheet.key === key) player.sheet.blob = blob; })
-    .catch(err => { if (player.sheet && player.sheet.key === key) player.sheet = null; say($('playStatus'), false, 'The staff image failed: ' + err.message); });
+  if (sheets.has(key)) return;
+  const entry = { blob: null };
+  sheets.set(key, entry);
+  while (sheets.size > 4) sheets.delete(sheets.keys().next().value);
+  sheetPng(s).then(blob => { entry.blob = blob; })
+    .catch(err => { sheets.delete(key); say($('playStatus'), false, 'The staff image failed: ' + err.message); });
 }
 function download(file) {
   const url = URL.createObjectURL(file), a = document.createElement('a');
   a.href = url; a.download = file.name; document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10000);
 }
-function saveAll(s, why) {
+function saveAll(s, why, out) {
   const f = filesFor(s), all = [f.mid, f.snd, f.sheet, f.notes].filter(Boolean);
   all.forEach(download);
-  say($('playStatus'), false, why + ' The files are in Downloads instead: ' + all.map(x => x.name).join(', ') + '.');
+  say(out, false, why + ' The files are in Downloads instead: ' + all.map(x => x.name).join(', ') + '.');
 }
 // navigator.share must run in the tap, before any await. The files are built from the session in memory.
-$('shareBtn').onclick = () => {
-  const s = player.s; if (!s) return;
+function shareSession(s, out) {
   const f = filesFor(s);
   const { ok } = pickShareable([f.snd, f.sheet, f.notes].filter(Boolean));
-  if (!navigator.share || !ok.length) { saveAll(s, 'This browser cannot share files.'); return; }
+  if (!navigator.share || !ok.length) { saveAll(s, 'This browser cannot share files.', out); return; }
   let can = true;
   try { if (navigator.canShare) can = navigator.canShare({ files: ok }); } catch (_) { can = false; }
-  if (!can) { saveAll(s, 'This browser refused these files.'); return; }
+  if (!can) { saveAll(s, 'This browser refused these files.', out); return; }
   navigator.share({ files: ok, title: s.name }).then(() => {
-    say($('playStatus'), true, 'Shared ' + ok.map(x => x.name).join(' + ') + '. The notes .txt holds the exact .mid file (base64). For a real .mid file, tap "Save notes (.mid)".' + (f.sheet ? '' : ' The staff image was not ready yet: tap Share again in a moment.'));
+    say(out, true, 'Shared ' + ok.map(x => x.name).join(' + ') + '. The notes .txt holds the exact .mid file (base64). For a real .mid file, tap "Save notes (.mid)".' + (f.sheet ? '' : ' The staff image was not ready yet: tap Share again in a moment.'));
   }).catch(err => {
-    if (err.name === 'AbortError') { say($('playStatus'), null, 'Share cancelled.'); return; }
-    saveAll(s, 'Share failed (' + err.name + ': ' + err.message + ').');
+    if (err.name === 'AbortError') { say(out, null, 'Share cancelled.'); return; }
+    saveAll(s, 'Share failed (' + err.name + ': ' + err.message + ').', out);
   });
-};
+}
+$('shareBtn').onclick = () => player.s && shareSession(player.s, $('playStatus'));
 $('saveMid').onclick = () => player.s && download(filesFor(player.s).mid);
 $('saveSnd').onclick = () => { const f = player.s && filesFor(player.s).snd; if (f) download(f); };
 $('saveJson').onclick = () => player.s && download(filesFor(player.s).json);
-$('delBtn').onclick = async () => {
-  const s = player.s; if (!s || !confirm('Delete "' + s.name + '"? This cannot be undone.')) return;
-  stopPlay(); await dbDel(s.id);
-  sessions = sessions.filter(x => x.id !== s.id); player.s = null; newAudioElement();
-  $('playerCard').hidden = true; setStaffMode('live'); renderList();
-};
-
-// ---------- Sessions list ----------
-let sessions = [];
-function renderList() {
-  const list = $('list');
-  list.innerHTML = '';
-  if (!sessions.length) { list.innerHTML = '<div class="muted">No sessions yet.</div>'; return; }
-  for (const s of sessions) {
-    const b = document.createElement('button');
-    b.className = 'sess' + (player.s && player.s.id === s.id ? ' sel' : '');
-    const d = new Date(s.created);
-    const txt = document.createElement('span');
-    const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = s.name || defaultName(d);
-    const sub = document.createElement('span'); sub.className = 'sub';
-    sub.textContent = d.toLocaleDateString() + ' · ' + formatTime(s.durationMs) + ' · ' + s.noteCount + ' notes' + (s.audio ? '' : ' · no sound');
-    txt.append(nm, sub);
-    const go = document.createElement('span'); go.className = 'go'; go.textContent = '▸';
-    b.append(txt, go);
-    b.onclick = () => { selectSession(s); $('playerCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
-    list.append(b);
-  }
+async function deleteSession(s) {
+  if (!confirm('Delete "' + s.name + '"? This cannot be undone.')) return;
+  if (player.s === s) { stopPlay(); player.s = null; newAudioElement(); $('playerCard').hidden = true; setStaffMode('live'); }
+  await dbDel(s.id);
+  sessions = sessions.filter(x => x.id !== s.id);
+  renderLists();
 }
-dbAll().then(all => { sessions = all.map(s => Object.assign(s, { name: s.name || defaultName(new Date(s.created)) })).sort((a, b) => b.id - a.id); renderList(); })
-  .catch(err => say($('recStatus'), false, 'Stored sessions are not available: ' + err.message));
+$('delBtn').onclick = () => player.s && deleteSession(player.s);
 
-// ---------- Staff controls ----------
+// ---------- Folders and the Sessions screen ----------
+let sessions = [], folders = [];
+let lastFolder = localStorage.getItem('piano-folder') || DEFAULT_FOLDER.id;
+const recFolder = () => folders.some(f => f.id === lastFolder) ? lastFolder : DEFAULT_FOLDER.id;
+function folderName(id) {
+  if (id === 'all') return 'All sessions';
+  const f = folders.find(f => f.id === id);
+  return f ? f.name : DEFAULT_FOLDER.name;
+}
+const sortedFolders = () => folders.slice().sort((a, b) => (a.id === DEFAULT_FOLDER.id ? -1 : b.id === DEFAULT_FOLDER.id ? 1 : a.name.localeCompare(b.name)));
+function folderRow(id, name, count, icon) {
+  const a = document.createElement('a');
+  a.className = 'frow'; a.href = '#/sessions/' + encodeURIComponent(id); a.dataset.folder = id;
+  const ic = document.createElement('span'); ic.className = 'fic'; ic.textContent = icon;
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = name;
+  const n = document.createElement('span'); n.className = 'cnt'; n.textContent = count + (count === 1 ? ' session' : ' sessions');
+  const go = document.createElement('span'); go.className = 'go'; go.textContent = '›';
+  a.append(ic, nm, n, go);
+  return a;
+}
+function sessRow(s, showFolder) {
+  const row = document.createElement('div');
+  row.className = 'sess' + (player.s && player.s.id === s.id ? ' sel' : '');
+  row.dataset.id = s.id;
+  const open = document.createElement('button'); open.className = 'open'; open.setAttribute('aria-label', 'Open ' + s.name);
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = s.name;
+  const sub = document.createElement('span'); sub.className = 'sub'; sub.textContent = sessionInfo(s) + (showFolder ? ' · ' + folderName(s.folder) : '');
+  open.append(nm, sub);
+  open.onclick = () => openSession(s);
+  const ren = document.createElement('button'); ren.className = 'ib ren'; ren.textContent = '✎'; ren.setAttribute('aria-label', 'Rename ' + s.name);
+  ren.onclick = () => renameSession(s);
+  const more = document.createElement('button'); more.className = 'ib more'; more.textContent = '⋯'; more.setAttribute('aria-label', 'More for ' + s.name);
+  more.onclick = () => openActions(s);
+  row.append(open, ren, more);
+  return row;
+}
+function renderLists() {
+  $('recFolder').textContent = folderName(recFolder());
+  $('recFolder').href = '#/sessions/' + encodeURIComponent(recFolder());
+  if (route.screen !== 'sessions') return;
+  const fid = route.folder;
+  const known = fid === 'all' || folders.some(f => f.id === fid);
+  $('folderView').hidden = !!(fid && known);
+  $('sessView').hidden = !(fid && known);
+  $('crumbSep').hidden = !(fid && known);
+  $('crumbFolder').textContent = fid && known ? folderName(fid) : '';
+  if (!fid || !known) {
+    const fl = $('folderList'); fl.innerHTML = '';
+    fl.append(folderRow('all', 'All sessions', sessions.length, '☰'));
+    for (const f of sortedFolders()) fl.append(folderRow(f.id, f.name, sessions.filter(s => s.folder === f.id).length, '📁'));
+    return;
+  }
+  $('folderTitle').textContent = folderName(fid);
+  $('renameFolderBtn').hidden = fid === 'all';
+  $('delFolderBtn').hidden = fid === 'all' || fid === DEFAULT_FOLDER.id;
+  const list = $('list'); list.innerHTML = '';
+  const mine = sessions.filter(s => fid === 'all' || s.folder === fid);
+  if (!mine.length) { list.innerHTML = '<div class="muted">No sessions in this folder. Record one, or move one here with ⋯.</div>'; return; }
+  for (const s of mine) list.append(sessRow(s, fid === 'all'));
+}
+function openSession(s) { selectSession(s); location.hash = '#/'; }
+async function newFolder() {
+  const name = await ask({ title: 'New folder', value: '', ok: 'Create' });
+  if (name == null || !name.trim()) return;
+  const f = { id: 'f' + Date.now().toString(36), name: name.trim().slice(0, 60), created: new Date().toISOString() };
+  await dbPutFolder(f); folders.push(f);
+  renderLists();
+}
+async function renameFolder(id) {
+  const f = folders.find(f => f.id === id); if (!f) return;
+  const name = await ask({ title: 'Rename folder', value: f.name, ok: 'Save' });
+  if (name == null || !name.trim()) return;
+  f.name = name.trim().slice(0, 60);
+  await dbPutFolder(f);
+  if (player.s) showPlayerHead();
+  renderLists();
+}
+async function deleteFolder(id) {
+  const f = folders.find(f => f.id === id); if (!f || id === DEFAULT_FOLDER.id) return;
+  const inside = sessions.filter(s => s.folder === id);
+  if (!confirm('Delete the folder "' + f.name + '"?' + (inside.length ? ' Its ' + inside.length + ' session(s) move to ' + DEFAULT_FOLDER.name + '.' : ''))) return;
+  for (const s of inside) { s.folder = DEFAULT_FOLDER.id; await dbPut(s); }
+  await dbDelFolder(id);
+  folders = folders.filter(x => x.id !== id);
+  location.hash = '#/sessions';
+  renderLists();
+}
+async function moveSession(s) {
+  const to = await ask({ title: 'Move "' + s.name + '" to', value: s.folder, ok: 'Move', choices: sortedFolders() });
+  if (to == null || to === s.folder) return;
+  s.folder = to;
+  await dbPut(s);
+  if (player.s === s) showPlayerHead();
+  say($('listStatus'), true, 'Moved "' + s.name + '" to ' + folderName(to) + '.');
+  renderLists();
+}
+$('newFolderBtn').onclick = newFolder;
+$('renameFolderBtn').onclick = () => renameFolder(route.folder);
+$('delFolderBtn').onclick = () => deleteFolder(route.folder);
+let actFor = null;
+function openActions(s) { actFor = s; $('actTitle').textContent = s.name; prepareSheet(s); $('actDlg').showModal(); }
+$('actDlg').onclick = e => {
+  const b = e.target.closest('button[data-act]');
+  if (!b) { if (e.target === $('actDlg')) $('actDlg').close(); return; } // a tap outside the sheet closes it
+  const s = actFor; $('actDlg').close();
+  const act = b.dataset.act;
+  if (act === 'play') { openSession(s); startPlay(); }
+  else if (act === 'rename') renameSession(s);
+  else if (act === 'move') moveSession(s);
+  else if (act === 'share') shareSession(s, $('listStatus'));
+  else if (act === 'mid') download(filesFor(s).mid);
+  else if (act === 'delete') deleteSession(s);
+};
+async function loadAll() {
+  const [all, fs] = await Promise.all([dbAll(), dbAllFolders()]);
+  folders = fs;
+  if (!folders.some(f => f.id === DEFAULT_FOLDER.id)) {
+    const f = Object.assign({}, DEFAULT_FOLDER, { created: new Date().toISOString() });
+    folders.unshift(f); await dbPutFolder(f);
+  }
+  sessions = all.map(s => Object.assign(s, { name: s.name || defaultName(new Date(s.created)) })).sort((a, b) => b.id - a.id);
+  for (const s of migrateFolders(sessions, folders)) await dbPut(s); // old sessions go to "My sessions"
+  renderLists();
+}
+
+// ---------- Screens and the menu (hash routes, so Back works) ----------
+let route = parseRoute(location.hash);
+const TITLES = { main: 'Piano', sessions: 'Sessions', settings: 'Settings' };
+function closeMenu() { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); }
+function applyRoute() {
+  const prev = route.screen;
+  route = parseRoute(location.hash);
+  for (const m of document.querySelectorAll('main[data-screen]')) m.hidden = m.dataset.screen !== route.screen;
+  for (const a of document.querySelectorAll('#menu a')) {
+    if (a.dataset.screen === route.screen) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+  $('title').textContent = TITLES[route.screen];
+  document.body.dataset.screen = route.screen;
+  closeMenu();
+  if (route.screen === 'sessions' && route.folder && folders.some(f => f.id === route.folder)) { lastFolder = route.folder; localStorage.setItem('piano-folder', lastFolder); }
+  renderLists();
+  if (route.screen === 'main') { strip.key = null; render(); } // the staff has no width while hidden
+  if (prev !== route.screen || route.screen === 'sessions') window.scrollTo(0, 0);
+}
+window.addEventListener('hashchange', applyRoute);
+$('menuBtn').onclick = e => { e.stopPropagation(); const open = $('menu').hidden; $('menu').hidden = !open; $('menuBtn').setAttribute('aria-expanded', String(open)); };
+document.addEventListener('click', e => { if (!$('menu').hidden && !e.target.closest('#menu')) closeMenu(); });
+
+// ---------- Settings ----------
 function updateMode() {
-  opts.mode = $('handMode').value;
   const byChannel = opts.mode === 'channel';
+  $('handMode').value = opts.mode;
   $('splitCtl').hidden = byChannel; $('lhChannel').hidden = !byChannel;
+  $('lhChannel').value = String(opts.lhChannel);
   $('splitName').textContent = noteName(opts.split, opts.names);
-  $('namesBtn').textContent = opts.names === 'letter' ? 'C D E' : 'Do Re Mi';
+  for (const b of document.querySelectorAll('#namesSeg button')) b.setAttribute('aria-pressed', String(b.dataset.names === opts.names));
   $('zoomName').textContent = '×' + ZOOMS[zoomIdx];
   $('modeHint').textContent = byChannel
     ? 'Notes on the selected channel go to the left hand. Turn on SPLIT on the keyboard. The MIDI log shows the channel of each note.'
     : 'Keys from ' + noteName(opts.split, opts.names) + ' and up go to the right hand. Lower keys go to the left hand.';
+  saveSettings();
 }
 function restaff() { rebuildPlayCols(); updateMode(); render(); prepareSheet(player.s); } // new live notes and the whole session use the new hand rule
-for (let c = 1; c <= 16; c++) { const o = document.createElement('option'); o.value = c; o.textContent = 'Left hand = channel ' + c; if (c === opts.lhChannel) o.selected = true; $('lhChannel').append(o); }
+for (let c = 1; c <= 16; c++) { const o = document.createElement('option'); o.value = c; o.textContent = 'Left hand = channel ' + c; $('lhChannel').append(o); }
 $('lhChannel').onchange = () => { opts.lhChannel = Number($('lhChannel').value); restaff(); };
-$('handMode').onchange = restaff;
+$('handMode').onchange = () => { opts.mode = $('handMode').value; restaff(); };
 $('splitDown').onclick = () => { opts.split = Math.max(36, opts.split - 1); restaff(); };
 $('splitUp').onclick = () => { opts.split = Math.min(84, opts.split + 1); restaff(); };
 $('zoomOut').onclick = () => { zoomIdx = Math.max(0, zoomIdx - 1); updateMode(); render(); };
 $('zoomIn').onclick = () => { zoomIdx = Math.min(ZOOMS.length - 1, zoomIdx + 1); updateMode(); render(); };
-$('namesBtn').onclick = () => { opts.names = opts.names === 'letter' ? 'solfege' : 'letter'; updateMode(); $('last').textContent = ''; render(); prepareSheet(player.s); };
-$('clearBtn').onclick = () => { liveCols = []; logLines.length = 0; $('log').textContent = ''; $('last').textContent = ''; render(); };
-window.addEventListener('resize', render);
+for (const b of document.querySelectorAll('#namesSeg button')) b.onclick = () => { opts.names = b.dataset.names; updateMode(); $('last').textContent = ''; render(); prepareSheet(player.s); };
+$('clearBtn').onclick = () => { liveCols = []; liveEnd = null; updateLiveBtn(); logLines.length = 0; $('log').textContent = ''; $('last').textContent = ''; render(); };
+window.addEventListener('resize', () => { strip.key = null; render(); });
 $('ver').textContent = document.querySelector('meta[name="piano-tools-version"]').content;
+applyTheme(theme);
 updateMode();
-render();
+applyRoute();
+loadAll().catch(err => say($('recStatus'), false, 'Stored sessions are not available: ' + err.message));
 
 // Test hook: feed raw MIDI bytes, for example window.injectMidi([0x90, 60, 100], 1000).
 window.injectMidi = (bytes, t) => onMessage({ data: Uint8Array.from(bytes), timeStamp: t ?? performance.now() });
