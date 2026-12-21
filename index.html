@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261221-0843">
+<meta name="piano-tools-version" content="20261221-0850">
 <title>Piano</title>
 <style>
   :root {
@@ -106,6 +106,8 @@
   .stripWin { position:absolute; top:0; bottom:0; border:2px solid var(--accent); border-radius:8px; background:color-mix(in srgb, var(--accent) 16%, transparent); pointer-events:none; }
   .tools { justify-content:flex-end; }
   .tools .legend { margin:0 auto 0 2px; font-size:12px; }
+  /* Portrait: an opaque dock behind the floating button, so the visible content always ends above the button. */
+  .fabDock { position:fixed; left:0; right:0; bottom:0; z-index:24; height:calc(var(--fab-size) + var(--fab-gap) + 8px + env(safe-area-inset-bottom)); background:var(--bg); border-top:1px solid var(--line); pointer-events:none; }
   .fab { position:fixed; left:50%; bottom:calc(var(--fab-gap) + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:25; width:var(--fab-size); height:var(--fab-size); border-radius:50%; padding:0;
     display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; background:var(--rec); color:#fff;
     font-size:13px; font-weight:800; letter-spacing:.6px; font-variant-numeric:tabular-nums; box-shadow:0 8px 22px rgba(0,0,0,.35), 0 0 0 5px var(--bg); }
@@ -197,6 +199,7 @@
     :root { --fab-size:64px; }
     body { padding-right:calc(var(--fab-size) + 22px + env(safe-area-inset-right)); padding-bottom:calc(16px + env(safe-area-inset-bottom)); }
     .fab { left:auto; right:calc(10px + env(safe-area-inset-right)); top:50%; bottom:auto; transform:translateY(-50%); font-size:11px; }
+    .fabDock { display:none; }
     .staffHead { min-height:32px; padding-bottom:2px; }
     .strip { height:36px; margin-top:4px; }
     body.recording .staffCard .tools { display:none; }
@@ -328,6 +331,7 @@
     <div class="hint" id="pieceInfo"></div>
     <div id="pieceWarn"></div>
     <div id="pieceBox"><svg id="pieceSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The piece on a grand staff"></svg></div>
+    <div id="cmpBox" class="checkBox" hidden aria-live="polite"></div>
     <div class="pieceLegend"><span class="g">● right</span><span class="r">● wrong (played note in red)</span><span class="m">● missed</span><span>Tap a bar to start there.</span></div>
     <div class="pieceTools">
       <div class="step" aria-label="Start bar"><span class="cap">From bar</span><button id="barDown" aria-label="Start one bar earlier">−</button><span id="fromBar">1</span><button id="barUp" aria-label="Start one bar later">+</button></div>
@@ -335,7 +339,6 @@
       <button id="cmpBtn" class="soft">Compare a session…</button>
     </div>
     <div class="hint" id="followHint">Play-along: connect the keyboard, press Play-along and play. The cursor follows you. Tap the red button to record this take too.</div>
-    <div id="cmpBox" class="checkBox" hidden></div>
   </section>
 </main>
 
@@ -397,8 +400,9 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261221-0843</span></footer>
+<footer class="ver">Version <span id="ver">20261221-0850</span></footer>
 
+<div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
 
 <dialog id="askDlg" class="dlg">
