@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261220-2303">
+<meta name="piano-tools-version" content="20261221-0843">
 <title>Piano</title>
 <style>
   :root {
@@ -178,6 +178,20 @@
   .logDays .d span { position:absolute; bottom:-17px; font-size:10px; color:var(--muted); }
   .tline { padding:8px 2px; border-bottom:1px solid var(--line); }
   .tline .nm { font-weight:600; } .tline .pts { font-size:13px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  /* Pieces (round 7): library, piece staff, play-along and compare */
+  #pieceBox { width:100%; overflow-x:auto; overflow-y:hidden; background:var(--paper); border-radius:12px; border:1px solid var(--line); -webkit-overflow-scrolling:touch; }
+  #pieceSvg { display:block; }
+  .btnLike { display:flex; align-items:center; justify-content:center; min-height:48px; border-radius:12px; font-weight:600; background:var(--surface2); color:var(--fg); margin-top:8px; cursor:pointer; text-align:center; padding:0 10px; }
+  .pieceTools { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:8px; }
+  .pieceTools .step { margin-right:auto; }
+  #followBtn.on { background:var(--rec); color:#fff; }
+  .pieceLegend { display:flex; flex-wrap:wrap; gap:10px; font-size:13px; color:var(--muted); margin-top:6px; }
+  .pieceLegend .g { color:var(--ok); } .pieceLegend .r { color:var(--bad); } .pieceLegend .m { color:#9ca3af; }
+  .scoreTiles { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; margin-bottom:8px; }
+  .scoreTiles div { background:var(--surface); border-radius:10px; padding:6px; text-align:center; }
+  .scoreTiles b { display:block; font-size:22px; }
+  .scoreTiles span { font-size:12px; color:var(--muted); }
+  .warn { color:#b45309; font-size:13px; margin-top:4px; }
   /* Landscape phone: the staff card fits the view (JS scales the staff), and the floating button moves to the right edge, outside the content column. */
   @media (orientation:landscape) and (max-height:560px) {
     :root { --fab-size:64px; }
@@ -199,6 +213,7 @@
 <nav id="menu" class="menu" hidden aria-label="Screens">
   <a href="#/" data-screen="main"><span class="mi">♪</span>Play and record</a>
   <a href="#/sessions" data-screen="sessions"><span class="mi">▤</span>Sessions</a>
+  <a href="#/pieces" data-screen="pieces"><span class="mi">♫</span>Pieces</a>
   <a href="#/log" data-screen="log"><span class="mi">▦</span>Practice log</a>
   <a href="#/settings" data-screen="settings"><span class="mi">⚙</span>Settings</a>
 </nav>
@@ -264,6 +279,7 @@
     <button id="saveSnd" class="soft">Save sound</button>
     <button id="saveJson" class="soft">Save data (.json)</button>
     <button id="saveXml" class="soft">Save MusicXML</button>
+    <button id="cmpPieceBtn" class="soft">Compare with a piece…</button>
     <button id="delBtn" class="danger">Delete</button>
   </div>
 </section>
@@ -295,6 +311,31 @@
       <button id="delFolderBtn" class="danger small" aria-label="Delete this folder">Delete</button></div>
     <div id="list"><div class="muted">No sessions yet.</div></div>
     <div id="listStatus" class="status muted"></div>
+  </section>
+</main>
+
+<main id="scrPieces" data-screen="pieces" hidden>
+  <section class="card" id="pieceLib">
+    <h2>Pieces</h2>
+    <div id="pieceList"><div class="muted">No pieces yet.</div></div>
+    <label class="btnLike soft wide" id="importLbl"><input type="file" id="pieceFile" multiple hidden>＋ Import a piece (.musicxml, .xml, .mxl, .mid)</label>
+    <div id="pieceStatus" class="status muted"></div>
+  </section>
+  <section class="card" id="pieceView" hidden>
+    <div class="nameRow"><h3 id="pieceTitle"></h3>
+      <button id="renamePieceBtn" class="soft small" aria-label="Rename this piece">✎ Rename</button>
+      <button id="delPieceBtn" class="danger small" aria-label="Delete this piece">Delete</button></div>
+    <div class="hint" id="pieceInfo"></div>
+    <div id="pieceWarn"></div>
+    <div id="pieceBox"><svg id="pieceSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The piece on a grand staff"></svg></div>
+    <div class="pieceLegend"><span class="g">● right</span><span class="r">● wrong (played note in red)</span><span class="m">● missed</span><span>Tap a bar to start there.</span></div>
+    <div class="pieceTools">
+      <div class="step" aria-label="Start bar"><span class="cap">From bar</span><button id="barDown" aria-label="Start one bar earlier">−</button><span id="fromBar">1</span><button id="barUp" aria-label="Start one bar later">+</button></div>
+      <button id="followBtn" class="full" aria-pressed="false">▶ Play-along</button>
+      <button id="cmpBtn" class="soft">Compare a session…</button>
+    </div>
+    <div class="hint" id="followHint">Play-along: connect the keyboard, press Play-along and play. The cursor follows you. Tap the red button to record this take too.</div>
+    <div id="cmpBox" class="checkBox" hidden></div>
   </section>
 </main>
 
@@ -356,7 +397,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261220-2303</span></footer>
+<footer class="ver">Version <span id="ver">20261221-0843</span></footer>
 
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
 
@@ -399,6 +440,9 @@
 <script src="rhythm.js"></script>
 <script src="analysis.js"></script>
 <script src="musicxml.js"></script>
+<script src="piece.js"></script>
+<script src="follow.js"></script>
+<script src="samples.js"></script>
 <script id="core">
 // CORE-BEGIN: pure logic, no DOM. app.test.js runs this block in node.
 // ---- Note names and staff placement ----
@@ -696,6 +740,7 @@ function parseRoute(hash) {
   if (parts[0] === 'sessions') return { screen: 'sessions', folder: parts[1] || null };
   if (parts[0] === 'settings') return { screen: 'settings' };
   if (parts[0] === 'log') return { screen: 'log' };
+  if (parts[0] === 'pieces') return { screen: 'pieces', piece: parts[1] || null };
   return { screen: 'main' };
 }
 
@@ -808,9 +853,56 @@ function labelPlan(items, pad = 1.5) {
 // Staff scale: 1.15 px per unit, smaller when the staff must fit a short view (landscape).
 const staffScale = (heightUnits, maxPx) => Math.max(0.6, Math.min(1.15, maxPx > 0 ? maxPx / heightUnits : 1.15));
 
+// ---- Pieces (round 7): the written piece on the grand staff ----
+// Staff position of a written note: steps above the bottom line, from the written step and octave (so B♭ sits on the B line).
+const STEP_LETTERS = 'CDEFGAB';
+function pieceStaffPos(n) {
+  const staff = n.staff === 1 ? 'treble' : 'bass';
+  const pos = n.octave * 7 + STEP_LETTERS.indexOf(n.step) - BOTTOM_STEP[staff];
+  const ledger = [];
+  for (let p = -2; p >= pos; p -= 2) ledger.push(p);
+  for (let p = 10; p <= pos; p += 2) ledger.push(p);
+  return { staff, pos, ledger };
+}
+// Key signature places (steps above the bottom line) on the treble staff; the bass staff is 2 steps lower.
+const KEY_SIG_STEPS = { sharp: [8, 5, 9, 6, 3, 7, 4], flat: [4, 7, 3, 6, 2, 5, 1] };
+// x of each onset in SVG units. Each onset gets room for its value, at least a minimum gap; a bar line and an accidental add room.
+function pieceLayout(piece, zoom = 1) {
+  const fifths = Math.abs((piece.key && piece.key.fifths) || 0);
+  const x0 = 50 + fifths * 7 + 18;
+  const onsets = new Map(); // posQ key -> { q, acc }
+  const add = (q, acc) => { const k = q.toFixed(4); const o = onsets.get(k) || { q, acc: false }; o.acc = o.acc || acc; onsets.set(k, o); };
+  for (const n of piece.notes) { add(n.posQ, !!n.acc); for (const t of n.tiedParts || []) add(t.posQ, false); }
+  for (const r of piece.rests) add(r.posQ, false);
+  const starts = new Set(piece.measures.map(m => m.startQ.toFixed(4)));
+  for (const m of piece.measures) add(m.startQ, false);
+  const list = [...onsets.values()].sort((a, b) => a.q - b.q);
+  const xs = new Map(), bars = [];
+  let x = x0, prevQ = null;
+  for (const o of list) {
+    if (prevQ != null) x += Math.max(18, (o.q - prevQ) * 26) * zoom;
+    if (starts.has(o.q.toFixed(4)) && prevQ != null) { bars.push({ q: o.q, x: x - 6 * zoom }); x += 8 * zoom; }
+    if (o.acc) x += 7;
+    xs.set(o.q.toFixed(4), x);
+    prevQ = o.q;
+  }
+  const last = list.length ? list[list.length - 1].q : 0;
+  const width = x + Math.max(30, (piece.lengthQ - last) * 26 * zoom) + 10;
+  return { xs, x0, bars, width, xOf: q => { const v = xs.get(q.toFixed(4)); if (v != null) return v; let lo = null, hi = null; for (const o of list) { if (o.q <= q) lo = o; else { hi = o; break; } } if (!lo) return x0; if (!hi) return xs.get(lo.q.toFixed(4)) + (q - lo.q) * 26 * zoom; const a = xs.get(lo.q.toFixed(4)), b = xs.get(hi.q.toFixed(4)); return a + (b - a) * (q - lo.q) / (hi.q - lo.q); } };
+}
+// Metronome BPM to quarter-note BPM (6/8 and other x/8 meters count the dotted quarter).
+function quarterBpm(bpm, meter) { return /\/8$/.test(meter || '') ? bpm * 1.5 : bpm; }
+// The tempo the matcher uses for a session: the metronome, then your Rhythm… setting, then the keyboard clock (rhythm.js), else none (your own local tempo).
+function compareTempo(s, rhythm) {
+  if (s && s.metronome && s.metronome.bpm) return { bpm: quarterBpm(s.metronome.bpm, s.metronome.meter), source: 'the metronome' };
+  if (s && s.rhythmOverride && s.rhythmOverride.bpm) return { bpm: quarterBpm(s.rhythmOverride.bpm, s.rhythmOverride.meter || (rhythm && rhythm.meter && rhythm.meter.name)), source: 'your Rhythm… setting' };
+  if (rhythm && rhythm.tempo && rhythm.tempo.source === 'midi-clock') return { bpm: quarterBpm(rhythm.tempo.bpm, rhythm.meter && rhythm.meter.name), source: 'the keyboard clock' };
+  return { bpm: null, source: 'your own playing' };
+}
 if (typeof module !== 'undefined') module.exports = { parseBpm, bpmText, slotColumns, METRO_METERS, clampBpm, clickMs, clickLevel, tapTempo, rhythmOptions, glyphOf, valueTimes, xAtTime, labelPlan, staffScale, stripWindow, stripTime, stripPitch, parseRoute, migrateFolders, DEFAULT_FOLDER, DEFAULT_SETTINGS, ZOOMS, loadSettings, sheetRows, toBase64, notesText, midiFromNotesText, staffInfo, noteName, pitchName, addNote, releaseNote, pedalUp, applyMidi, columnsFromEvents, viewAt, layout, barOf, GEO,
   PPQ, TEMPO_US, vlq, msToTicks, closeHanging, buildTimeline, buildMidiFile, countNotes, formatTime, extForMime,
-  fileStem, defaultName, safeName, stemFor, sessionMsFromAudio, audioSecFromSession, lowerBound, isShareable, pickShareable };
+  fileStem, defaultName, safeName, stemFor, sessionMsFromAudio, audioSecFromSession, lowerBound, isShareable, pickShareable,
+  pieceLayout, pieceStaffPos, quarterBpm, compareTempo, KEY_SIG_STEPS };
 // CORE-END
 </script>
 
@@ -1169,6 +1261,7 @@ function onMessage(e) {
   if (!rec && liveCols.length > 400) liveCols = liveCols.slice(-200); // while recording, keep every column for the strip
   const ch = (status & 0x0F) + 1;
   if (kind === 'on') {
+    followNote(d[1], t);
     log('note ON   ' + noteName(d[1], opts.names).padEnd(5) + ' velocity ' + d[2] + '  ch ' + ch);
     if (liveEnd != null) { liveEnd = null; updateLiveBtn(); }
     if (staffMode === 'live') showLast(liveCols[liveCols.length - 1].notes);
@@ -1246,13 +1339,14 @@ $('micPick').onchange = async e => { if (rec) return; try { await openMic(e.targ
 if (navigator.mediaDevices) navigator.mediaDevices.ondevicechange = () => { if (micStream && !rec) openMic().catch(() => {}); };
 
 // ---------- IndexedDB: 'sessions' (since v1) and 'folders' (new in v2) ----------
-const DB_NAME = 'piano-sessions', STORE = 'sessions', FSTORE = 'folders';
+const DB_NAME = 'piano-sessions', STORE = 'sessions', FSTORE = 'folders', PSTORE = 'pieces'; // 'pieces' is new in v3
 let dbOpen = null;
 function openDb() {
   if (!dbOpen) dbOpen = new Promise((resolve, reject) => {
-    const req = indexedDB.open(DB_NAME, 2);
+    const req = indexedDB.open(DB_NAME, 3);
     req.onupgradeneeded = () => {
       const db = req.result;
+      if (!db.objectStoreNames.contains(PSTORE)) db.createObjectStore(PSTORE, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' });
       if (!db.objectStoreNames.contains(FSTORE)) db.createObjectStore(FSTORE, { keyPath: 'id' });
     };
@@ -1276,6 +1370,9 @@ const dbAll = () => dbDo(STORE, 'readonly', st => st.getAll());
 const dbPutFolder = f => dbDo(FSTORE, 'readwrite', st => st.put(f));
 const dbDelFolder = id => dbDo(FSTORE, 'readwrite', st => st.delete(id));
 const dbAllFolders = () => dbDo(FSTORE, 'readonly', st => st.getAll());
+const dbPutPiece = p => dbDo(PSTORE, 'readwrite', st => st.put(p));
+const dbDelPiece = id => dbDo(PSTORE, 'readwrite', st => st.delete(id));
+const dbAllPieces = () => dbDo(PSTORE, 'readonly', st => st.getAll());
 
 // ---------- Recording (the floating button) ----------
 function bestMime() {
@@ -1293,7 +1390,7 @@ function setFab(on) {
 
 async function startRec() {
   stopPlay();
-  if (route.screen !== 'main') location.hash = '#/';
+  if (route.screen !== 'main' && !(route.screen === 'pieces' && pz.on)) location.hash = '#/'; // a play-along take records on the piece screen
   const created = new Date();
   rec = { id: created.getTime(), created, t0: performance.now(), events: [], clock: [], chunks: [], audioStartMs: null, recorder: null, mime: null, metro: null, countIn: metro.countIn };
   if (metro.countIn && !metro.on) metroStart(); // the first bar of clicks is the count-in
@@ -1335,12 +1432,15 @@ async function stopRec() {
     audio: r.chunks.length ? new Blob(r.chunks, { type: r.mime }) : null, audioMime: r.mime, audioStartMs: r.audioStartMs,
     midiAfterAudioMs: firstMidiMs !== null && r.audioStartMs !== null ? firstMidiMs - r.audioStartMs : null
   };
+  const along = pz.on && pz.cur && route.screen === 'pieces' ? pz.cur : null;
+  if (along) { s.pieceId = along.id; if (!$('recName').value.trim()) s.name = along.name + ' ' + defaultName(r.created).slice(5); }
   if (r.metro && r.metro.clicks.length) s.metronome = { bpm: r.metro.bpm, meter: r.metro.meter, clicks: r.metro.clicks, firstDownbeatMs: r.metro.firstDownbeatMs, countIn: r.metro.countIn };
   $('recName').value = ''; $('recName').placeholder = 'Session name';
   try { await dbPut(s); say($('recStatus'), true, 'Saved "' + s.name + '" in ' + folderName(s.folder) + ': ' + formatTime(endMs) + ', ' + s.noteCount + ' notes.'); }
   catch (err) { say($('recStatus'), false, 'Could not save in the browser: ' + err.message + '. Use the save buttons now.'); }
   sessions.unshift(s);
   selectSession(s);
+  if (along) compareSession(s); // the Compare view of the take, on the piece screen
 }
 function toggleRec() {
   if ($('fab').disabled) return;
@@ -1771,6 +1871,7 @@ async function loadAll() {
   sessions = all.map(s => Object.assign(s, { name: s.name || defaultName(new Date(s.created)) })).sort((a, b) => b.id - a.id);
   for (const s of migrateFolders(sessions, folders)) await dbPut(s); // old sessions go to "My sessions"
   renderLists();
+  await loadPieces().catch(err => say($('pieceStatus'), false, 'Stored pieces are not available: ' + err.message));
 }
 
 // ---------- Metronome ----------
@@ -2016,9 +2117,298 @@ function renderLog() {
   }
 }
 
+// ---------- Pieces: library, piece staff, play-along, compare (piece.js, follow.js) ----------
+// pz.cur = the stored piece record, pz.piece = its model, pz.result = the Follow result drawn on the staff.
+const pz = { list: [], cur: null, piece: null, models: new Map(), on: false, follow: null, result: null, startBar: 1, cmp: null };
+const MISSED = '#9ca3af';
+const ACC_GLYPH = { '#': '♯', b: '♭', n: '♮', '##': '×', bb: '♭♭' };
+const inflateRaw = async d => new Uint8Array(await new Response(new Blob([d]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+function fromB64(b64) { const s = atob(b64), u = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) u[i] = s.charCodeAt(i); return u; }
+function modelOf(rec) {
+  if (!pz.models.has(rec.id)) pz.models.set(rec.id, rec.kind === 'midi' ? Piece.fromMidi(fromB64(rec.midiBase64)) : Piece.fromMusicXML(rec.text));
+  return pz.models.get(rec.id);
+}
+const pieceLabel = n => pitchName(n.midi, opts.names) + octaveOf(n.midi);
+function markOf(n) { return pz.result ? pz.result.notes[n.id] : null; }
+function noteColor(n) {
+  const m = markOf(n);
+  if (!m || !m.status) return n.hand === 'right' ? 'var(--rh)' : 'var(--lh)';
+  return m.status === 'played' ? 'var(--ok)' : m.status === 'wrong' ? 'var(--bad)' : MISSED;
+}
+function drawPiece() {
+  const svg = $('pieceSvg'), p = pz.piece; if (!p) return;
+  const L = pieceLayout(p, 1), sc = 1.15, width = Math.ceil(L.width);
+  const ys = p.notes.map(n => { const s = pieceStaffPos(n); return yOf(s.staff, s.pos); });
+  const top = Math.min(yOf('treble', 8) - 34, ...ys.map(y => y - 28)), bottom = Math.max(yOf('bass', 0) + 30, ...ys.map(y => y + 30));
+  const height = bottom - top;
+  svg.setAttribute('viewBox', `0 ${top} ${width} ${height}`);
+  svg.setAttribute('width', Math.round(width * sc)); svg.setAttribute('height', Math.round(height * sc));
+  svg.textContent = '';
+  const lines = el('g', { stroke: 'var(--staff)', 'stroke-width': 1 }, svg);
+  for (const staff of ['treble', 'bass']) for (let q = 0; q <= 8; q += 2) { const y = yOf(staff, q); el('line', { x1: 6, x2: width - 4, y1: y, y2: y }, lines); }
+  el('line', { x1: 6, x2: 6, y1: yOf('treble', 8), y2: yOf('bass', 0), stroke: 'var(--staff)', 'stroke-width': 2 }, svg);
+  drawClefs(svg);
+  // Key signature and time signature.
+  const f = p.key.fifths || 0, kind = f > 0 ? 'sharp' : 'flat';
+  for (let i = 0; i < Math.abs(f); i++) for (const [staff, d] of [['treble', 0], ['bass', -2]]) {
+    const t = el('text', { x: 50 + i * 7, y: yOf(staff, KEY_SIG_STEPS[kind][i] + d) + 4, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: 'var(--fg)', class: 'keysig' }, svg);
+    t.textContent = f > 0 ? '♯' : '♭';
+  }
+  const tx = 50 + Math.abs(f) * 7 + 4;
+  for (const staff of ['treble', 'bass']) for (const [txt, q] of [[p.time.beats, 6], [p.time.beatType, 2]])
+    el('text', { x: tx, y: yOf(staff, q) + 4.2, 'text-anchor': 'middle', 'font-size': 11, 'font-weight': 800, fill: 'var(--fg)', class: 'tsig' }, svg).textContent = txt;
+  // Bar lines and bar numbers. A tap on a bar sets the start bar.
+  const barX = [{ bar: 1, x: L.x0 - 12 }];
+  p.measures.forEach((m, i) => { if (i > 0) { const b = L.bars.find(b => Math.abs(b.q - m.startQ) < 1e-3); if (b) barX.push({ bar: m.bar, x: b.x }); } });
+  for (const b of barX) {
+    if (b.bar > 1) el('line', { x1: b.x, x2: b.x, y1: yOf('treble', 8), y2: yOf('bass', 0), stroke: 'var(--fg)', 'stroke-opacity': 0.55, 'stroke-width': 1.2, class: 'barline' }, svg);
+    const st = pz.startBar === b.bar && b.bar > 1;
+    el('text', { x: b.x + 3, y: yOf('treble', 8) - 8, 'font-size': 8.5, 'font-weight': st ? 800 : 400, fill: st ? 'var(--accent)' : 'var(--muted)', class: 'barno' }, svg).textContent = String(b.bar);
+  }
+  el('line', { x1: width - 6, x2: width - 6, y1: yOf('treble', 8), y2: yOf('bass', 0), stroke: 'var(--fg)', 'stroke-width': 2 }, svg);
+  pz.barX = barX;
+  // Notes: groups per onset and staff share one stem.
+  const groups = new Map();
+  for (const n of p.notes) { const k = n.posQ.toFixed(4) + '|' + n.staff + '|' + n.voice; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(n); }
+  const g = el('g', { class: 'pnotes' }, svg);
+  const headAt = (x, y, type, color, cls, n) => {
+    const hollow = type === 'half' || type === 'whole' || type === 'breve';
+    el('ellipse', { cx: x, cy: y, rx: 5.6, ry: 4.1, transform: `rotate(-20 ${x} ${y})`, fill: hollow ? 'var(--paper)' : color, stroke: hollow ? color : 'none', 'stroke-width': hollow ? 1.8 : 0, class: cls,
+      'data-id': n.id, 'data-midi': n.midi, 'data-status': (markOf(n) && markOf(n).status) || '' }, g);
+  };
+  for (const ns of groups.values()) {
+    ns.sort((a, b) => a.midi - b.midi);
+    const x = L.xOf(ns[0].posQ);
+    const ps = ns.map(pieceStaffPos), staff = ps[0].staff;
+    let prev = null, shiftPrev = false, accIdx = 0;
+    const heads = [];
+    ns.forEach((n, i) => {
+      const s = ps[i], y = yOf(staff, s.pos), color = noteColor(n);
+      const shift = prev !== null && s.pos - prev === 1 && !shiftPrev;
+      const hx = x + (shift ? 9 : 0);
+      for (const lp of s.ledger) el('line', { x1: hx - 8, x2: hx + 8, y1: yOf(staff, lp), y2: yOf(staff, lp), stroke: 'var(--staff)', 'stroke-width': 1.2 }, g);
+      headAt(hx, y, n.type, color, 'phead', n);
+      if (n.dots) for (let d = 0; d < n.dots; d++) el('circle', { cx: hx + 9 + d * 4, cy: y - (s.pos % 2 === 0 ? 2.5 : 0), r: 1.4, fill: color }, g);
+      if (n.acc) { const t = el('text', { x: x - 7 - (accIdx % 2) * 7, y: y + 4, 'text-anchor': 'end', 'font-size': 12, 'font-weight': 700, fill: color, class: 'acc' }, g); t.textContent = ACC_GLYPH[n.acc] || ''; accIdx++; }
+      // Tied parts: a head at each part, joined by a tie curve.
+      let px = hx;
+      for (const tp of n.tiedParts || []) {
+        const tx2 = L.xOf(tp.posQ);
+        el('path', { d: `M${px + 4},${y + 5} Q${(px + tx2) / 2},${y + 11} ${tx2 - 4},${y + 5}`, fill: 'none', stroke: color, 'stroke-width': 1.2, class: 'tie' }, g);
+        headAt(tx2, y, tp.type, color, 'tiedHead', n);
+        if (tp.type !== 'whole' && tp.type !== 'breve') el('line', { x1: tx2 + 5.2, x2: tx2 + 5.2, y1: y, y2: y - 17.5, stroke: color, 'stroke-width': 1.3 }, g);
+        px = tx2;
+      }
+      const m = markOf(n);
+      if (m && m.status === 'wrong') { const t = el('text', { x: hx, y: staff === 'treble' ? yOf('treble', 8) - 18 : yOf('bass', 0) + 22, 'text-anchor': 'middle', 'font-size': 8.5, 'font-weight': 700, fill: 'var(--bad)', class: 'wrongLab' }, g); t.textContent = pitchName(m.playedMidi, opts.names) + octaveOf(m.playedMidi); }
+      heads.push({ x: hx, y, color });
+      prev = s.pos; shiftPrev = shift;
+    });
+    const type = ns.reduce((t, n) => (Piece.TYPE_Q[n.type] || 4) < (Piece.TYPE_Q[t] || 4) ? n.type : t, ns[0].type);
+    if (type && type !== 'whole' && type !== 'breve') {
+      const avg = ps.reduce((a, s) => a + s.pos, 0) / ps.length, up = avg < 4, c = heads[0].color;
+      const yLow = Math.max(...heads.map(h => h.y)), yHigh = Math.min(...heads.map(h => h.y));
+      const sx = up ? x + 5.2 : x - 5.2, yEnd = up ? yHigh - 17.5 : yLow + 17.5;
+      el('line', { x1: sx, x2: sx, y1: up ? yLow : yHigh, y2: yEnd, stroke: c, 'stroke-width': 1.3, class: 'stem' }, g);
+      const flags = type === 'eighth' ? 1 : type === '16th' ? 2 : type === '32nd' ? 3 : 0;
+      for (let k = 0; k < flags; k++) { const fy = yEnd + (up ? 1 : -1) * k * 5; el('path', { d: up ? `M${sx},${fy} c1,4 7,5 5.5,12` : `M${sx},${fy} c1,-4 7,-5 5.5,-12`, fill: 'none', stroke: c, 'stroke-width': 1.4, class: 'flag' }, g); }
+    }
+  }
+  const rg = el('g', { class: 'rests' }, svg);
+  for (const r of p.rests) {
+    if (!r.type) continue;
+    drawRest(rg, L.xOf(r.posQ), r.staff === 1 ? 'treble' : 'bass', { base: r.type === '16th' || r.type === '32nd' ? '16th' : r.type, dotted: r.dots > 0 }, 'var(--muted)');
+  }
+  // The cursor: where the next note to play is.
+  const cur = pz.result && pz.result.cursor;
+  if (pz.on || cur) {
+    const q = cur ? cur.posQ : (p.measures[pz.startBar - 1] || p.measures[0]).startQ;
+    const x = L.xOf(q) - 9;
+    el('line', { x1: x, x2: x, y1: yOf('treble', 8) - 14, y2: yOf('bass', 0) + 14, stroke: 'var(--accent)', 'stroke-width': 2.5, 'stroke-linecap': 'round', id: 'pcursor' }, svg);
+    if (pz.result && pz.result.unmatchedTail) el('circle', { cx: x, cy: yOf('treble', 8) - 18, r: 4, fill: 'var(--bad)', id: 'pending' }, svg);
+    if (pz.on) { const box = $('pieceBox'), want = x * sc - box.clientWidth * 0.35; if (Math.abs(box.scrollLeft - want) > box.clientWidth * 0.25) box.scrollLeft = Math.max(0, want); }
+  }
+}
+$('pieceSvg').onclick = e => {
+  if (!pz.piece || !pz.barX) return;
+  const r = $('pieceSvg').getBoundingClientRect(), vb = $('pieceSvg').viewBox.baseVal;
+  const x = (e.clientX - r.left) / r.width * vb.width;
+  let bar = 1; for (const b of pz.barX) if (x >= b.x) bar = b.bar;
+  setStartBar(bar);
+};
+function setStartBar(b) {
+  if (!pz.piece) return;
+  pz.startBar = Math.max(1, Math.min(pz.piece.measures.length, b));
+  $('fromBar').textContent = pz.startBar;
+  if (pz.on) startFollow(); else drawPiece();
+}
+$('barDown').onclick = () => setStartBar(pz.startBar - 1);
+$('barUp').onclick = () => setStartBar(pz.startBar + 1);
+
+function pieceRow(rec) {
+  const row = document.createElement('div');
+  row.className = 'sess' + (pz.cur && pz.cur.id === rec.id ? ' sel' : '');
+  row.dataset.id = rec.id;
+  const open = document.createElement('button'); open.className = 'open'; open.setAttribute('aria-label', 'Open ' + rec.name);
+  const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = rec.name;
+  const sub = document.createElement('span'); sub.className = 'sub';
+  try { sub.textContent = Piece.describe(modelOf(rec)) + ' · ' + rec.fileName; } catch (err) { sub.textContent = 'Cannot read: ' + err.message; }
+  open.append(nm, sub);
+  open.onclick = () => { location.hash = '#/pieces/' + encodeURIComponent(rec.id); };
+  const ren = document.createElement('button'); ren.className = 'ib ren'; ren.textContent = '✎'; ren.setAttribute('aria-label', 'Rename ' + rec.name);
+  ren.onclick = () => renamePiece(rec);
+  const del = document.createElement('button'); del.className = 'ib more'; del.textContent = '🗑'; del.setAttribute('aria-label', 'Delete ' + rec.name);
+  del.onclick = () => deletePiece(rec);
+  row.append(open, ren, del);
+  return row;
+}
+function renderPieces() {
+  if (route.screen !== 'pieces') return;
+  const rec = route.piece ? pz.list.find(p => String(p.id) === route.piece) : null;
+  $('pieceLib').hidden = !!rec; $('pieceView').hidden = !rec;
+  if (!rec) {
+    if (pz.on) stopFollow();
+    const l = $('pieceList'); l.innerHTML = '';
+    if (!pz.list.length) l.innerHTML = '<div class="muted">No pieces yet. Import a MusicXML or MIDI file.</div>';
+    for (const p of pz.list) l.append(pieceRow(p));
+    return;
+  }
+  if (!pz.cur || pz.cur.id !== rec.id) {
+    if (pz.on) stopFollow();
+    pz.cur = rec; pz.result = null; pz.cmp = null; pz.startBar = 1; $('cmpBox').hidden = true; $('fromBar').textContent = '1';
+    try { pz.piece = modelOf(rec); } catch (err) { pz.piece = null; $('pieceInfo').textContent = 'This piece cannot be read: ' + err.message; $('pieceSvg').textContent = ''; return; }
+  }
+  $('pieceTitle').textContent = rec.name;
+  $('pieceInfo').textContent = Piece.describe(pz.piece) + (pz.piece.composer ? ' · ' + pz.piece.composer : '');
+  $('pieceWarn').innerHTML = pz.piece.warnings.map(w => '<div class="warn">' + escH(w) + '</div>').join('');
+  drawPiece();
+}
+async function importPieces(files) {
+  for (const f of files) {
+    try {
+      const bytes = new Uint8Array(await f.arrayBuffer());
+      const r = await Piece.fromFile(f.name, bytes, { inflateRaw });
+      const rec = { id: Date.now() + Math.floor(Math.random() * 1000), name: r.piece.title || f.name.replace(/\.[^.]+$/, ''), created: new Date().toISOString(), fileName: f.name,
+        kind: r.kind === 'midi' ? 'midi' : 'musicxml', text: r.text, midiBase64: r.kind === 'midi' ? toBase64(bytes) : null };
+      pz.models.set(rec.id, r.piece);
+      await dbPutPiece(rec);
+      pz.list.unshift(rec);
+      say($('pieceStatus'), true, 'Imported "' + rec.name + '": ' + Piece.describe(r.piece) + '.');
+    } catch (err) { say($('pieceStatus'), false, 'Could not import ' + f.name + ': ' + err.message); }
+  }
+  renderPieces();
+}
+$('pieceFile').onchange = e => { const fs = [...e.target.files]; e.target.value = ''; importPieces(fs); };
+async function renamePiece(rec) {
+  const v = await ask({ title: 'Rename piece', value: rec.name, ok: 'Save' });
+  if (v == null) return;
+  rec.name = v.trim() || rec.name;
+  try { await dbPutPiece(rec); } catch (err) { say($('pieceStatus'), false, 'Could not save the name: ' + err.message); }
+  renderPieces();
+}
+async function deletePiece(rec) {
+  if (!confirm('Delete the piece "' + rec.name + '"? Your sessions stay.')) return;
+  try { await dbDelPiece(rec.id); } catch (err) { say($('pieceStatus'), false, 'Could not delete: ' + err.message); return; }
+  pz.list = pz.list.filter(p => p.id !== rec.id); pz.models.delete(rec.id);
+  if (pz.cur && pz.cur.id === rec.id) { pz.cur = null; pz.piece = null; }
+  if (route.screen === 'pieces' && route.piece) location.hash = '#/pieces'; else renderPieces();
+}
+$('renamePieceBtn').onclick = () => pz.cur && renamePiece(pz.cur);
+$('delPieceBtn').onclick = () => pz.cur && deletePiece(pz.cur);
+async function loadPieces() {
+  pz.list = (await dbAllPieces()).sort((a, b) => b.id - a.id);
+  if (!localStorage.getItem('piano-samples-added') && window.PIECE_SAMPLES) { // the sample piece is added once; you can rename or delete it
+    for (const smp of window.PIECE_SAMPLES) {
+      const rec = { id: Date.now() + pz.list.length, name: smp.name, created: new Date().toISOString(), fileName: smp.fileName, kind: 'musicxml', text: smp.text, midiBase64: null, sample: true };
+      await dbPutPiece(rec); pz.list.push(rec);
+    }
+    localStorage.setItem('piano-samples-added', '1');
+  }
+  renderPieces();
+}
+
+// Play-along: live score following of the key presses from the keyboard.
+function liveTempo() { return metro.on ? quarterBpm(metro.bpm, metro.meter) : null; }
+function startFollow() {
+  if (!pz.piece) return;
+  pz.on = true; pz.cmp = null;
+  pz.follow = new Follow.Follower(pz.piece, { startBar: pz.startBar, bpm: liveTempo() });
+  pz.result = null;
+  $('followBtn').classList.add('on'); $('followBtn').setAttribute('aria-pressed', 'true'); $('followBtn').textContent = '■ Stop play-along';
+  $('cmpBox').hidden = false; $('cmpBox').innerHTML = '<div class="verdict">Play from bar ' + pz.startBar + '. The cursor follows you.</div>';
+  if (!midiAccess) $('cmpBox').innerHTML += '<div class="bad">Tap Keyboard at the top first.</div>';
+  drawPiece();
+}
+function stopFollow() {
+  pz.on = false;
+  $('followBtn').classList.remove('on'); $('followBtn').setAttribute('aria-pressed', 'false'); $('followBtn').textContent = '▶ Play-along';
+  if (pz.result && pz.result.total.total) showCompare(pz.result, 'Play-along'); else if (!pz.cmp) $('cmpBox').hidden = true;
+  drawPiece();
+}
+$('followBtn').onclick = () => { if (pz.on) stopFollow(); else startFollow(); };
+let followDraw = 0;
+function followNote(midi, t) {
+  if (!pz.on || !pz.follow) return;
+  pz.result = pz.follow.push(midi, t);
+  cancelAnimationFrame(followDraw);
+  followDraw = requestAnimationFrame(() => { drawPiece(); showLiveScore(); });
+}
+function showLiveScore() {
+  const r = pz.result; if (!r) return;
+  const c = r.cursor;
+  $('cmpBox').hidden = false;
+  $('cmpBox').innerHTML = '<div class="verdict">Bar ' + (c ? c.bar : 1) + (c && c.done ? ' · the end' : '') + '</div><div>Right ' + r.total.played + ' · wrong ' + r.total.wrong + ' · missed ' + r.total.missed + ' · extra ' + r.extras.length + '</div>';
+}
+// Compare view: the marks, the score per hand, the worst bars, the tempo and the timing.
+function showCompare(r, what) {
+  const pc = v => v == null ? '–' : Math.round(v) + '%';
+  const tile = (v, l) => '<div><b>' + v + '</b><span>' + l + '</span></div>';
+  let h = '<div class="verdict">' + escH(what) + ': ' + pc(r.total.pct) + ' right</div>';
+  h += '<div class="scoreTiles">' + tile(pc(r.total.pct), 'all notes') + tile(pc(r.hands.right.pct), 'right hand') + tile(pc(r.hands.left.pct), 'left hand') + '</div>';
+  h += '<table>' + cellRow(['', 'notes', 'right', 'wrong', 'missed'], true) +
+    [['Right hand', r.hands.right], ['Left hand', r.hands.left], ['All', r.total]].filter(x => x[1].total).map(([n, x]) => cellRow([n, x.total, x.played, x.wrong, x.missed])).join('') + '</table>';
+  h += '<div>Extra notes (not in the piece): ' + r.extras.length + '.</div>';
+  if (r.notReached) h += '<div>You stopped after bar ' + (r.notReached.from - 1) + '. Bars ' + r.notReached.from + '–' + r.notReached.to + ' were not played and are not in the score.</div>';
+  if (r.worstBars.length) h += '<div><b>Worst bars:</b> ' + r.worstBars.map(b => 'bar ' + b.bar + ' (' + b.played + ' of ' + b.total + ' right' + (b.wrong ? ', ' + b.wrong + ' wrong' : '') + (b.missed ? ', ' + b.missed + ' missed' : '') + (b.extras ? ', ' + b.extras + ' extra' : '') + ')').join(' · ') + '</div>';
+  else if (r.total.total) h += '<div><b>No bar with a mistake.</b></div>';
+  const wrong = pz.piece.notes.filter(n => r.notes[n.id] && r.notes[n.id].status === 'wrong').slice(0, 8);
+  if (wrong.length) h += '<div>Wrong notes: ' + wrong.map(n => 'bar ' + n.bar + ' ' + pieceLabel(n) + ' → ' + pitchName(r.notes[n.id].playedMidi, opts.names) + octaveOf(r.notes[n.id].playedMidi)).join(' · ') + '</div>';
+  if (r.tempo.bpm) h += '<div>Tempo: ♩ = ' + Math.round(r.tempo.bpm) + (r.tempo.trendPct != null && Math.abs(r.tempo.trendPct) >= 8 ? (r.tempo.trendPct > 0 ? ' · you sped up ' : ' · you slowed down ') + Math.abs(Math.round(r.tempo.trendPct)) + '% from start to end' : ' · steady') + '.</div>';
+  if (r.timing.rmsMs != null) h += '<div>Timing against ' + escH(r.timing.against) + ': ' + r.timing.rmsMs + ' ms rms. Early ' + r.timing.early + ', late ' + r.timing.late + ' of ' + r.timing.judged + ' notes (more than ' + Follow.DEFAULTS.lateMs + ' ms).</div>';
+  $('cmpBox').hidden = false; $('cmpBox').innerHTML = h;
+}
+function compareSession(s) {
+  if (!pz.piece || !s) return;
+  if (pz.on) stopFollow();
+  let rhythm = null;
+  try { rhythm = player.s === s ? player.rhythm : Rhythm.analyze(s, rhythmOptions(s, opts)); } catch (_) {}
+  const tempo = compareTempo(s, rhythm);
+  pz.result = Follow.align(pz.piece, Follow.playedFromSession(s), { startBar: pz.startBar, bpm: tempo.bpm });
+  pz.cmp = s;
+  showCompare(pz.result, '"' + s.name + '"');
+  $('cmpBox').insertAdjacentHTML('beforeend', '<div class="hint">Tempo for the timing: ' + escH(tempo.source) + '. From bar ' + pz.startBar + '.</div>');
+  drawPiece();
+}
+$('cmpBtn').onclick = async () => {
+  if (!sessions.length) { $('cmpBox').hidden = false; $('cmpBox').textContent = 'No sessions yet. Record one first.'; return; }
+  const pick = sessions.find(s => s.pieceId === (pz.cur && pz.cur.id)) || sessions[0];
+  const id = await ask({ title: 'Compare which session?', ok: 'Compare', value: String(pick.id), choices: sessions.map(s => ({ id: String(s.id), name: s.name + ' · ' + new Date(s.created).toLocaleDateString() })) });
+  if (id == null) return;
+  compareSession(sessions.find(s => String(s.id) === id));
+};
+$('cmpPieceBtn').onclick = async () => {
+  const s = player.s; if (!s) return;
+  if (!pz.list.length) { say($('playStatus'), false, 'No pieces yet. Import one on the Pieces screen.'); return; }
+  const id = await ask({ title: 'Compare with which piece?', ok: 'Compare', value: String(s.pieceId || pz.list[0].id), choices: pz.list.map(p => ({ id: String(p.id), name: p.name })) });
+  if (id == null) return;
+  location.hash = '#/pieces/' + encodeURIComponent(id);
+  applyRoute(); // now, not at the hashchange event, so the piece is open before the compare
+  compareSession(s);
+};
+
 // ---------- Screens and the menu (hash routes, so Back works) ----------
 let route = parseRoute(location.hash);
-const TITLES = { main: 'Piano', sessions: 'Sessions', settings: 'Settings', log: 'Practice log' };
+const TITLES = { main: 'Piano', sessions: 'Sessions', settings: 'Settings', log: 'Practice log', pieces: 'Pieces' };
 function closeMenu() { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); }
 function applyRoute() {
   const prev = route.screen;
@@ -2033,6 +2423,7 @@ function applyRoute() {
   if (route.screen === 'sessions' && route.folder && folders.some(f => f.id === route.folder)) { lastFolder = route.folder; localStorage.setItem('piano-folder', lastFolder); }
   renderLists();
   if (route.screen === 'log') renderLog();
+  if (route.screen === 'pieces') renderPieces(); else if (pz.on) stopFollow();
   if (route.screen === 'main') { strip.key = null; render(); } // the staff has no width while hidden
   if (prev !== route.screen || route.screen === 'sessions') window.scrollTo(0, 0);
 }
