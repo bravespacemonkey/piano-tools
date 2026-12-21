@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261221-0927">
+<meta name="piano-tools-version" content="20261221-0936">
 <title>Piano</title>
 <style>
   :root {
@@ -414,7 +414,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261221-0927</span></footer>
+<footer class="ver">Version <span id="ver">20261221-0936</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
@@ -2384,6 +2384,9 @@ async function loadPhotoList(force) {
     else photo.data = await res.json();
     photo.fetched = new Date().toISOString(); photo.offline = false;
     localStorage.setItem(PHOTO_KEY, JSON.stringify({ data: photo.data, fetched: photo.fetched }));
+    // A piece taken off the site list: drop its kept notes. A copy already added stays in the library (it is a separate record).
+    const ids = new Set((photo.data.pieces || []).map(e => e.id));
+    for (const k of Object.keys(localStorage)) if (k.startsWith(PHOTO_XML) && !ids.has(k.slice(PHOTO_XML.length))) localStorage.removeItem(k);
     for (const e of photo.data.pieces || []) if (!localStorage.getItem(PHOTO_XML + e.id) && !addedPhoto(e)) { // keep the notes for offline Add
       fetch(e.file, { cache: 'no-store' }).then(r => r.ok ? r.text() : null).then(t => { if (t) try { localStorage.setItem(PHOTO_XML + e.id, t); } catch (_) {} }).catch(() => {});
     }
@@ -2397,7 +2400,7 @@ function renderPhotoList() {
   const box = $('photoList'), list = (photo.data && photo.data.pieces) || [];
   box.innerHTML = '';
   if (!photo.data) box.innerHTML = '<div class="muted">' + (photo.offline ? 'Offline. The list shows when the phone is online once.' : 'Looking for pieces from photos…') + '</div>';
-  else if (!list.length) box.innerHTML = '<div class="muted">No pieces from photos yet. Send a photo of the music in the chat.</div>';
+  else if (!list.length) box.innerHTML = '<div class="muted" id="photoEmpty">No new pieces. Send a photo of a page to the conductor chat.</div>';
   for (const e of list) {
     const row = document.createElement('div'); row.className = 'photoRow'; row.dataset.id = e.id;
     if (e.preview) {
