@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261221-0850">
+<meta name="piano-tools-version" content="20261221-0921">
 <title>Piano</title>
 <style>
   :root {
@@ -194,6 +194,15 @@
   .scoreTiles b { display:block; font-size:22px; }
   .scoreTiles span { font-size:12px; color:var(--muted); }
   .warn { color:#b45309; font-size:13px; margin-top:4px; }
+  .badge.new { background:var(--rec); color:#fff; font-size:11px; padding:1px 7px; border-radius:9px; margin-left:6px; vertical-align:middle; font-weight:700; }
+  .photoRow { border:1px solid var(--line); border-radius:12px; padding:8px; margin-bottom:8px; }
+  .photoRow img { display:block; width:100%; max-height:140px; object-fit:cover; object-position:top; background:#fff; border-radius:8px; }
+  .photoRow .noimg { font-size:13px; color:var(--muted); padding:8px 0; }
+  .photoRow .nm { font-weight:600; margin-top:6px; }
+  .photoRow .sub { font-size:13px; color:var(--muted); }
+  .photoRow .acts { display:flex; gap:8px; margin-top:6px; }
+  .omrWarn { margin-top:6px; padding:8px 10px; border-radius:10px; background:var(--surface2); font-size:13px; }
+  .omrWarn b { color:#b45309; }
   /* Landscape phone: the staff card fits the view (JS scales the staff), and the floating button moves to the right edge, outside the content column. */
   @media (orientation:landscape) and (max-height:560px) {
     :root { --fab-size:64px; }
@@ -318,6 +327,11 @@
 </main>
 
 <main id="scrPieces" data-screen="pieces" hidden>
+  <section class="card" id="photoCard">
+    <h2>New from photos</h2>
+    <div id="photoList"><div class="muted">Looking for pieces from photos…</div></div>
+    <div id="photoStatus" class="hint"></div>
+  </section>
   <section class="card" id="pieceLib">
     <h2>Pieces</h2>
     <div id="pieceList"><div class="muted">No pieces yet.</div></div>
@@ -400,7 +414,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261221-0850</span></footer>
+<footer class="ver">Version <span id="ver">20261221-0921</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
@@ -894,6 +908,16 @@ function pieceLayout(piece, zoom = 1) {
   const width = x + Math.max(30, (piece.lengthQ - last) * 26 * zoom) + 10;
   return { xs, x0, bars, width, xOf: q => { const v = xs.get(q.toFixed(4)); if (v != null) return v; let lo = null, hi = null; for (const o of list) { if (o.q <= q) lo = o; else { hi = o; break; } } if (!lo) return x0; if (!hi) return xs.get(lo.q.toFixed(4)) + (q - lo.q) * 26 * zoom; const a = xs.get(lo.q.toFixed(4)), b = xs.get(hi.q.toFixed(4)); return a + (b - a) * (q - lo.q) / (hi.q - lo.q); } };
 }
+// OMR warnings (photo2musicxml.py) in plain words. Staff 1 is the right hand, staff 2 the left hand. Other texts stay as they are.
+function omrWarningText(w) {
+  if (w && typeof w === 'object') return [w.message || w.code, w.fix].filter(Boolean).join(' ');
+  const hand = s => (s === '1' ? 'right' : 'left') + ' hand';
+  let m = /^staff (\d) bar (\d+) is empty/.exec(w);
+  if (m) return 'bar ' + m[2] + ' ' + hand(m[1]) + ' may be empty';
+  m = /^staff (\d) bar (\d+) has ([\d.]+) beats, the time signature needs ([\d.]+)/.exec(w);
+  if (m) return 'bar ' + m[2] + ' ' + hand(m[1]) + ': ' + (+m[3]) + ' beats read, ' + (+m[4]) + ' needed. A note may be missing or misread';
+  return String(w);
+}
 // Metronome BPM to quarter-note BPM (6/8 and other x/8 meters count the dotted quarter).
 function quarterBpm(bpm, meter) { return /\/8$/.test(meter || '') ? bpm * 1.5 : bpm; }
 // The tempo the matcher uses for a session: the metronome, then your Rhythm… setting, then the keyboard clock (rhythm.js), else none (your own local tempo).
@@ -906,7 +930,7 @@ function compareTempo(s, rhythm) {
 if (typeof module !== 'undefined') module.exports = { parseBpm, bpmText, slotColumns, METRO_METERS, clampBpm, clickMs, clickLevel, tapTempo, rhythmOptions, glyphOf, valueTimes, xAtTime, labelPlan, staffScale, stripWindow, stripTime, stripPitch, parseRoute, migrateFolders, DEFAULT_FOLDER, DEFAULT_SETTINGS, ZOOMS, loadSettings, sheetRows, toBase64, notesText, midiFromNotesText, staffInfo, noteName, pitchName, addNote, releaseNote, pedalUp, applyMidi, columnsFromEvents, viewAt, layout, barOf, GEO,
   PPQ, TEMPO_US, vlq, msToTicks, closeHanging, buildTimeline, buildMidiFile, countNotes, formatTime, extForMime,
   fileStem, defaultName, safeName, stemFor, sessionMsFromAudio, audioSecFromSession, lowerBound, isShareable, pickShareable,
-  pieceLayout, pieceStaffPos, quarterBpm, compareTempo, KEY_SIG_STEPS };
+  pieceLayout, pieceStaffPos, quarterBpm, compareTempo, KEY_SIG_STEPS, omrWarningText };
 // CORE-END
 </script>
 
@@ -2255,6 +2279,7 @@ function pieceRow(rec) {
   row.dataset.id = rec.id;
   const open = document.createElement('button'); open.className = 'open'; open.setAttribute('aria-label', 'Open ' + rec.name);
   const nm = document.createElement('span'); nm.className = 'nm'; nm.textContent = rec.name;
+  if (rec.isNew) { const b = document.createElement('span'); b.className = 'badge new'; b.textContent = 'New'; nm.append(b); }
   const sub = document.createElement('span'); sub.className = 'sub';
   try { sub.textContent = Piece.describe(modelOf(rec)) + ' · ' + rec.fileName; } catch (err) { sub.textContent = 'Cannot read: ' + err.message; }
   open.append(nm, sub);
@@ -2269,9 +2294,11 @@ function pieceRow(rec) {
 function renderPieces() {
   if (route.screen !== 'pieces') return;
   const rec = route.piece ? pz.list.find(p => String(p.id) === route.piece) : null;
-  $('pieceLib').hidden = !!rec; $('pieceView').hidden = !rec;
+  $('pieceLib').hidden = !!rec; $('pieceView').hidden = !rec; $('photoCard').hidden = !!rec;
   if (!rec) {
     if (pz.on) stopFollow();
+    renderPhotoList();
+    loadPhotoList();
     const l = $('pieceList'); l.innerHTML = '';
     if (!pz.list.length) l.innerHTML = '<div class="muted">No pieces yet. Import a MusicXML or MIDI file.</div>';
     for (const p of pz.list) l.append(pieceRow(p));
@@ -2284,7 +2311,14 @@ function renderPieces() {
   }
   $('pieceTitle').textContent = rec.name;
   $('pieceInfo').textContent = Piece.describe(pz.piece) + (pz.piece.composer ? ' · ' + pz.piece.composer : '');
-  $('pieceWarn').innerHTML = pz.piece.warnings.map(w => '<div class="warn">' + escH(w) + '</div>').join('');
+  if (rec.isNew) { rec.isNew = false; dbPutPiece(rec).catch(() => {}); } // the New badge goes when you open the piece
+  let wh = pz.piece.warnings.map(w => '<div class="warn">' + escH(w) + '</div>').join('');
+  if (rec.photo) {
+    const ws = rec.photo.warnings || [];
+    wh += '<div class="omrWarn" id="omrWarn">' + (ws.length ? '<b>Check against the paper:</b> ' + ws.map(w => '<div class="warn">' + escH(omrWarningText(w)) + '</div>').join('') : 'Read from the photo ' + escH(rec.photo.source || '') + '. The reading gave no warnings.') +
+      (rec.photo.preview ? '<div><a id="photoLink" href="' + escH(rec.photo.preview) + '" target="_blank" rel="noopener">View the photo reading</a> (the notes as they were read, to check against the paper)</div>' : '') + '</div>';
+  }
+  $('pieceWarn').innerHTML = wh;
   drawPiece();
 }
 async function importPieces(files) {
@@ -2328,6 +2362,80 @@ async function loadPieces() {
     }
     localStorage.setItem('piano-samples-added', '1');
   }
+  renderPieces();
+}
+
+// "New from photos": pieces/index.json on the site, written by add-piece.sh. The last list and the MusicXML of each
+// piece are kept in localStorage, so the list and Add work offline. The preview images need the network (or the browser cache).
+const PHOTO_KEY = 'piano-photo-index', PHOTO_XML = 'piano-photo-xml:';
+const photo = { data: null, fetched: null, offline: false, loading: false, last: 0 };
+try { const c = JSON.parse(localStorage.getItem(PHOTO_KEY) || 'null'); if (c && c.data) Object.assign(photo, { data: c.data, fetched: c.fetched }); } catch (_) {}
+async function loadPhotoList(force) {
+  if (photo.loading || (!force && Date.now() - photo.last < 20000)) return;
+  if (location.protocol === 'file:') { photo.offline = true; renderPhotoList(); return; } // a page opened from a file cannot fetch; use the site
+  photo.loading = true; photo.last = Date.now();
+  try {
+    const res = await fetch('pieces/index.json?nc=' + Date.now(), { cache: 'no-store' });
+    if (res.status === 404) photo.data = { pieces: [] };
+    else if (!res.ok) throw new Error('HTTP ' + res.status);
+    else photo.data = await res.json();
+    photo.fetched = new Date().toISOString(); photo.offline = false;
+    localStorage.setItem(PHOTO_KEY, JSON.stringify({ data: photo.data, fetched: photo.fetched }));
+    for (const e of photo.data.pieces || []) if (!localStorage.getItem(PHOTO_XML + e.id) && !addedPhoto(e)) { // keep the notes for offline Add
+      fetch(e.file, { cache: 'no-store' }).then(r => r.ok ? r.text() : null).then(t => { if (t) try { localStorage.setItem(PHOTO_XML + e.id, t); } catch (_) {} }).catch(() => {});
+    }
+  } catch (err) { photo.offline = true; }
+  photo.loading = false;
+  renderPhotoList();
+}
+const addedPhoto = e => pz.list.find(p => p.photo && p.photo.id === e.id);
+function renderPhotoList() {
+  if (route.screen !== 'pieces') return;
+  const box = $('photoList'), list = (photo.data && photo.data.pieces) || [];
+  box.innerHTML = '';
+  if (!photo.data) box.innerHTML = '<div class="muted">' + (photo.offline ? 'Offline. The list shows when the phone is online once.' : 'Looking for pieces from photos…') + '</div>';
+  else if (!list.length) box.innerHTML = '<div class="muted">No pieces from photos yet. Send a photo of the music in the chat.</div>';
+  for (const e of list) {
+    const row = document.createElement('div'); row.className = 'photoRow'; row.dataset.id = e.id;
+    if (e.preview) {
+      const img = document.createElement('img'); img.src = e.preview; img.alt = 'The notes as read from the photo'; img.loading = 'lazy';
+      img.onerror = () => { const d = document.createElement('div'); d.className = 'noimg'; d.textContent = 'The photo reading shows when the phone is online.'; img.replaceWith(d); };
+      row.append(img);
+    }
+    const have = addedPhoto(e);
+    const nm = document.createElement('div'); nm.className = 'nm'; nm.textContent = e.title;
+    if (!have) { const b = document.createElement('span'); b.className = 'badge new'; b.textContent = 'New'; nm.append(b); }
+    const sub = document.createElement('div'); sub.className = 'sub';
+    sub.textContent = [e.key, e.time, e.bars + ' bars', (e.notes ? e.notes.right + ' + ' + e.notes.left + ' notes' : ''), 'from ' + e.source + ', ' + new Date(e.added).toLocaleDateString()].filter(Boolean).join(' · ');
+    row.append(nm, sub);
+    for (const w of e.warnings || []) { const d = document.createElement('div'); d.className = 'warn'; d.textContent = omrWarningText(w); row.append(d); }
+    const acts = document.createElement('div'); acts.className = 'acts';
+    const btn = document.createElement('button');
+    if (have) { btn.className = 'soft small'; btn.textContent = 'Added ✓ Open'; btn.onclick = () => { location.hash = '#/pieces/' + encodeURIComponent(have.id); }; }
+    else { btn.className = 'small addPhoto'; btn.textContent = '＋ Add'; btn.onclick = () => addPhotoPiece(e, btn); }
+    acts.append(btn);
+    if (e.preview) { const a = document.createElement('a'); a.href = e.preview; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'View the photo reading'; a.className = 'sub'; a.style.alignSelf = 'center'; acts.append(a); }
+    row.append(acts); box.append(row);
+  }
+  const st = $('photoStatus');
+  st.textContent = photo.offline && photo.data ? 'Offline: this is the list from ' + new Date(photo.fetched).toLocaleString() + '.' : photo.fetched ? 'Updated ' + new Date(photo.fetched).toLocaleTimeString() + '.' : '';
+}
+async function addPhotoPiece(e, btn) {
+  btn.disabled = true;
+  let text = null;
+  try { const r = await fetch(e.file, { cache: 'no-store' }); if (r.ok) text = await r.text(); } catch (_) {}
+  if (!text) text = localStorage.getItem(PHOTO_XML + e.id);
+  if (!text) { say($('photoStatus'), false, 'Could not get "' + e.title + '". Try again when the phone is online.'); btn.disabled = false; return; }
+  try {
+    const model = Piece.fromMusicXML(text);
+    const rec = { id: Date.now(), name: e.title, created: new Date().toISOString(), fileName: e.file.split('/').pop(), kind: 'musicxml', text, midiBase64: null, isNew: true,
+      photo: { id: e.id, preview: e.preview, warnings: e.warnings || [], source: e.source, added: e.added } };
+    pz.models.set(rec.id, model);
+    await dbPutPiece(rec);
+    pz.list.unshift(rec);
+    localStorage.removeItem(PHOTO_XML + e.id);
+    say($('pieceStatus'), true, 'Added "' + rec.name + '": ' + Piece.describe(model) + '.');
+  } catch (err) { say($('photoStatus'), false, 'Could not add "' + e.title + '": ' + err.message); btn.disabled = false; return; }
   renderPieces();
 }
 
