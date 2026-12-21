@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261221-0921">
+<meta name="piano-tools-version" content="20261221-0927">
 <title>Piano</title>
 <style>
   :root {
@@ -414,7 +414,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261221-0921</span></footer>
+<footer class="ver">Version <span id="ver">20261221-0927</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
@@ -910,7 +910,10 @@ function pieceLayout(piece, zoom = 1) {
 }
 // OMR warnings (photo2musicxml.py) in plain words. Staff 1 is the right hand, staff 2 the left hand. Other texts stay as they are.
 function omrWarningText(w) {
-  if (w && typeof w === 'object') return [w.message || w.code, w.fix].filter(Boolean).join(' ');
+  if (w && typeof w === 'object') { // NAME.piece.json warning: { code, message, fix, staff, bars }
+    const msg = String(w.message || w.code || '').replace(/^Staff ([12])\b/, (all, s) => (s === '1' ? 'Right' : 'Left') + ' hand');
+    return [msg, w.fix].filter(Boolean).join(' ');
+  }
   const hand = s => (s === '1' ? 'right' : 'left') + ' hand';
   let m = /^staff (\d) bar (\d+) is empty/.exec(w);
   if (m) return 'bar ' + m[2] + ' ' + hand(m[1]) + ' may be empty';
@@ -2315,7 +2318,7 @@ function renderPieces() {
   let wh = pz.piece.warnings.map(w => '<div class="warn">' + escH(w) + '</div>').join('');
   if (rec.photo) {
     const ws = rec.photo.warnings || [];
-    wh += '<div class="omrWarn" id="omrWarn">' + (ws.length ? '<b>Check against the paper:</b> ' + ws.map(w => '<div class="warn">' + escH(omrWarningText(w)) + '</div>').join('') : 'Read from the photo ' + escH(rec.photo.source || '') + '. The reading gave no warnings.') +
+    wh += '<div class="omrWarn" id="omrWarn">' + (rec.photo.retake ? '<div class="warn">The reader advises a new photo: the whole page, flat, close, in good light.</div>' : '') + (ws.length ? '<b>Check against the paper:</b> ' + ws.map(w => '<div class="warn">' + escH(omrWarningText(w)) + '</div>').join('') : 'Read from the photo ' + escH(rec.photo.source || '') + '. The reading gave no warnings.') +
       (rec.photo.preview ? '<div><a id="photoLink" href="' + escH(rec.photo.preview) + '" target="_blank" rel="noopener">View the photo reading</a> (the notes as they were read, to check against the paper)</div>' : '') + '</div>';
   }
   $('pieceWarn').innerHTML = wh;
@@ -2408,6 +2411,7 @@ function renderPhotoList() {
     const sub = document.createElement('div'); sub.className = 'sub';
     sub.textContent = [e.key, e.time, e.bars + ' bars', (e.notes ? e.notes.right + ' + ' + e.notes.left + ' notes' : ''), 'from ' + e.source + ', ' + new Date(e.added).toLocaleDateString()].filter(Boolean).join(' · ');
     row.append(nm, sub);
+    if (e.retake) { const d = document.createElement('div'); d.className = 'warn'; d.textContent = 'The reader advises a new photo.'; row.append(d); }
     for (const w of e.warnings || []) { const d = document.createElement('div'); d.className = 'warn'; d.textContent = omrWarningText(w); row.append(d); }
     const acts = document.createElement('div'); acts.className = 'acts';
     const btn = document.createElement('button');
@@ -2429,7 +2433,7 @@ async function addPhotoPiece(e, btn) {
   try {
     const model = Piece.fromMusicXML(text);
     const rec = { id: Date.now(), name: e.title, created: new Date().toISOString(), fileName: e.file.split('/').pop(), kind: 'musicxml', text, midiBase64: null, isNew: true,
-      photo: { id: e.id, preview: e.preview, warnings: e.warnings || [], source: e.source, added: e.added } };
+      photo: { id: e.id, preview: e.preview, warnings: e.warnings || [], source: e.source, added: e.added, retake: !!e.retake } };
     pz.models.set(rec.id, model);
     await dbPutPiece(rec);
     pz.list.unshift(rec);
