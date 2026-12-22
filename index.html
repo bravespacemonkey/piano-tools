@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261221-0936">
+<meta name="piano-tools-version" content="20261222-1151">
 <title>Piano</title>
 <style>
   :root {
@@ -213,6 +213,113 @@
     .strip { height:36px; margin-top:4px; }
     body.recording .staffCard .tools { display:none; }
   }
+  /* ---- Round 9: one-screen main view (no page scroll), dock with the metronome next to REC, sheets ---- */
+  .menu { max-height:calc(100vh - 70px); max-height:calc(100dvh - 70px); overflow-y:auto; overscroll-behavior:contain; }
+  .aa { min-width:44px; padding:0 8px; font-weight:800; }
+  .status.line { margin:4px 4px 0; min-height:0; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .status.line:empty { display:none; }
+  #checkBox { margin:0 0 4px; padding:4px 8px; max-height:54px; overflow-y:auto; overscroll-behavior:contain; font-size:13px; }
+  #checkBox .verdict { margin-bottom:2px; }
+  .playerCard .transport { grid-template-columns:44px auto 1fr auto; gap:6px; margin-top:4px; }
+  .playerCard .playBtn { width:44px; height:44px; min-height:44px; font-size:18px; }
+  .playerCard .tm { font-size:12px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  .playerCard input[type=range] { height:36px; }
+  header.top { flex-wrap:wrap; row-gap:0; }
+  .chipStatus { order:10; flex:1 0 100%; font-size:11px; line-height:14px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--muted); padding:0 4px; }
+  .chipStatus .status { font-size:11px; margin:0; min-height:0; }
+  .playerCard .seg { margin-top:2px; }
+  .playerCard .seg button { min-height:34px; }
+  .playerCard .seg { padding:2px; }
+  .staffCard .strip { height:34px; margin-top:4px; }
+  .rhyRow .hint, #playInfo { font-size:12px; }
+  #playerMore .nameRow h3 { font-size:16px; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #playerMore .seg { margin-top:6px; }
+  #allSessBtn { margin:0; min-height:44px; min-width:44px; text-decoration:none; }
+  .actions .full { grid-column:auto; }
+  .row .status { margin:0; text-align:right; }
+  .dock { background:var(--bg); padding:4px 0 0; display:grid; grid-template-columns:minmax(0, 1fr); gap:4px; padding-right:calc(var(--fab-size) + 12px); }
+  .metroRow { display:flex; align-items:center; gap:6px; }
+  .metroRow .metroGo { width:44px; height:44px; min-height:44px; font-size:20px; flex:none; }
+  .bpmStep { flex:none; }
+  .bpmStep button { min-width:40px; min-height:44px; }
+  .bpmStep input { width:3.1em; text-align:center; font-size:18px; font-weight:700; background:transparent; color:var(--fg); border:0; min-height:44px; }
+  #metroBtn { flex:none; }
+  .clickRow { display:flex; gap:4px; flex-wrap:nowrap; }
+  .pill { flex:1 1 0; min-width:0; display:flex; align-items:center; justify-content:center; gap:2px; min-height:30px; padding:0 2px; border-radius:17px; border:1px solid var(--line); background:var(--surface2); font-size:11.5px; font-weight:600; color:var(--muted); white-space:nowrap; overflow:hidden; }
+  .pill input { width:13px; height:13px; margin:0; accent-color:var(--accent); flex:none; }
+  .pill:has(input:checked) { color:var(--fg); border-color:var(--accent); }
+  .metroStatus { min-height:20px; padding:0 4px; background:transparent; color:var(--muted); font-size:12px; font-weight:600; text-align:left; border-radius:6px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .metroStatus.warn { color:var(--bad); text-decoration:underline; }
+  #recName { min-height:40px; font-size:16px; }
+  .sheetCard { position:fixed; z-index:28; left:max(10px, calc(50% - 370px)); right:max(10px, calc(50% - 370px)); top:64px; max-height:60vh; overflow-y:auto; overscroll-behavior:contain; box-shadow:0 12px 32px rgba(0,0,0,.4); }
+  .sheetCard .metroTop { grid-template-columns:minmax(0, 1fr) 64px; }
+  /* Main screen: the page itself never scrolls. The staff keeps its place; the dash under it scrolls inside its own box. */
+  body[data-screen="main"] { height:100vh; height:100dvh; overflow:hidden; display:flex; flex-direction:column; padding-bottom:0; }
+  body[data-screen="main"] header.top { flex:none; padding:6px 0 6px; }
+  body[data-screen="main"] #scrMain { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+  body[data-screen="main"] .staffCard { flex:none; margin-bottom:6px; position:static; }
+  body[data-screen="main"] .staffHead { min-height:32px; padding:0 4px 4px; }
+  body[data-screen="main"] #last { font-size:20px; }
+  .rail { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+  .dash { flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+  .dash .card { margin-bottom:6px; padding:8px 10px; }
+  .dock { flex:none; padding-bottom:calc(8px + env(safe-area-inset-bottom)); }
+  body[data-screen="main"] footer.ver, body[data-screen="main"] .fabDock { display:none; }
+  body[data-screen="main"] .fab { left:auto; right:max(10px, calc(50% - 370px)); transform:none; bottom:calc(10px + env(safe-area-inset-bottom)); }
+  body.recording #playerMore, body.recording #recCard .row { display:none; }
+  @media (orientation:landscape) and (max-height:560px) {
+    body[data-screen="main"] { padding-right:calc(var(--fab-size) + 22px + env(safe-area-inset-right)); }
+    body[data-screen="main"] header.top { padding:3px 0; flex-wrap:nowrap; }
+    .chipStatus { order:0; flex:1 1 0; min-width:0; text-align:right; }
+    body[data-screen="main"] header.top .chip { min-height:38px; }
+    body[data-screen="main"] header.top button.icon { min-height:38px; height:38px; }
+    body[data-screen="main"] .fab { right:calc(10px + env(safe-area-inset-right)); top:50%; bottom:auto; transform:translateY(-50%); }
+    body[data-screen="main"] #scrMain { display:grid; grid-template-columns:minmax(0, 1fr) 250px; gap:8px; }
+    body[data-screen="main"] .staffCard { margin:0; min-height:0; overflow:hidden; display:grid; grid-template-columns:minmax(0, 1fr); align-content:start; position:relative; }
+
+    body[data-screen="main"] .staffHead { min-height:28px; padding-bottom:2px; }
+    .staffCard .strip { height:26px; }
+    body[data-screen="main"] #scrMain { position:relative; }
+    body[data-screen="main"] .staffCard { position:static; }
+    .staffCard .playerCard { position:absolute; top:0; right:0; width:250px; z-index:6; background:var(--bg); }
+    .rail { overflow-y:auto; overscroll-behavior:contain; }
+    body.has-player .rail { padding-top:98px; }
+    .staffCard .playerCard .seg button { white-space:nowrap; font-size:13px; }
+    body[data-screen="main"] .staffCard { padding:4px 8px; }
+    body[data-screen="main"] .staffHead { position:absolute; z-index:3; top:8px; left:12px; min-height:0; padding:0; pointer-events:none; }
+    body[data-screen="main"] .staffHead > * { pointer-events:auto; }
+    body[data-screen="main"] .staffHead .badge { font-size:10px; padding:2px 7px; }
+    body[data-screen="main"] .staffHead .aa { min-height:32px; height:32px; font-size:12px; }
+    body[data-screen="main"] #last { font-size:16px; margin-left:8px; }
+    body[data-screen="main"] #checkBox { max-height:36px; font-size:12px; padding:2px 6px; margin:0 0 2px 180px; }
+    body[data-screen="main"] #recStatus { position:absolute; z-index:3; left:14px; bottom:34px; max-width:60%; margin:0; padding:1px 6px; border-radius:6px; background:color-mix(in srgb, var(--bg) 80%, transparent); font-size:11px; }
+    .dash { flex:none; overflow:visible; }
+    .dock { order:-1; padding-right:0; padding-top:0; }
+    .dock .clickRow { flex-wrap:wrap; }
+    .pill { flex:1 1 45%; }
+    .menu { top:46px; grid-template-columns:1fr 1fr; min-width:420px; }
+    .menu a { min-height:46px; }
+    .sheetCard { top:46px; max-height:calc(100vh - 52px); left:10px; right:auto; width:min(440px, calc(100vw - 360px)); }
+  }
+  /* Round 9: an open piece fits the screen. Summary above the staff, Play-along right under it; landscape: controls on the right. */
+  body.piece-open[data-screen="pieces"] { height:100vh; height:100dvh; overflow:hidden; display:flex; flex-direction:column; }
+  body.piece-open[data-screen="pieces"] header.top { flex:none; }
+  body.piece-open #scrPieces { flex:1 1 auto; min-height:0; display:flex; flex-direction:column; }
+  body.piece-open #pieceView { flex:1 1 auto; min-height:0; margin:0; overflow-y:auto; overscroll-behavior:contain; display:flex; flex-direction:column; padding:8px 10px; }
+  body.piece-open #pieceView > .nameRow { order:0; } body.piece-open #cmpBox { order:1; margin:0 0 4px; padding:6px 8px; max-height:26vh; overflow-y:auto; overscroll-behavior:contain; flex:none; }
+  body.piece-open #pieceBox { order:2; flex:none; } body.piece-open .pieceTools { order:3; margin-top:4px; }
+  body.piece-open #followBtn { order:-1; } body.piece-open .pieceLegend { order:4; } body.piece-open #pieceInfo { order:5; } body.piece-open #pieceWarn { order:6; } body.piece-open #followHint { order:7; }
+  body.piece-open #pieceView > .nameRow h3 { font-size:16px; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  @media (orientation:landscape) and (max-height:560px) {
+    #scrLog { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; align-items:start; }
+    #scrLog .card { margin:0; }
+    #scrLog .logDays { height:96px; }
+    body.piece-open #pieceView { display:grid; grid-template-columns:minmax(0, 1fr) 250px; grid-auto-rows:min-content; column-gap:8px; align-content:start; }
+    body.piece-open #pieceView > * { grid-column:2; }
+    body.piece-open #pieceBox { grid-column:1; grid-row:1 / span 20; position:sticky; top:0; align-self:start; }
+    body.piece-open .pieceTools .step { margin-right:0; }
+    body.piece-open .pieceTools button { flex:1 1 auto; }
+  }
 </style>
 </head>
 <body>
@@ -221,6 +328,7 @@
   <h1 id="title">Piano</h1>
   <button id="midiBtn" class="chip" aria-label="Connect the keyboard"><span class="led"></span>Keyboard</button>
   <button id="micBtn" class="chip" aria-label="Connect the microphone"><span class="led"></span>Mic</button>
+  <div class="chipStatus" aria-live="polite"><span id="midiStatus" class="status muted">Tap Keyboard to connect.</span> <span id="micStatus" class="status muted">Tap Mic to record the sound too.</span></div>
 </header>
 <nav id="menu" class="menu" hidden aria-label="Screens">
   <a href="#/" data-screen="main"><span class="mi">♪</span>Play and record</a>
@@ -232,26 +340,79 @@
 
 <main id="scrMain" data-screen="main">
 <section class="card staffCard" id="staffCard">
-  <div class="staffHead"><span id="staffMode" class="badge">Live</span><div id="last" aria-live="polite"></div></div>
+  <div class="staffHead"><span id="staffMode" class="badge">Live</span><button id="namesBtn" class="soft small aa" aria-label="Note names">Aa</button><div id="last" aria-live="polite"></div></div>
+  <div id="checkBox" class="checkBox" hidden></div>
   <div id="staffBox"><svg id="staff" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grand staff with the notes"></svg></div>
+  <div id="playerCard" class="playerCard" hidden>
+    <div class="transport">
+      <button id="playBtn" class="playBtn" aria-label="Play">▶</button>
+      <span id="tNow" class="tm">0:00</span><input type="range" id="seek" min="0" max="1000" step="10" value="0" aria-label="Position"><span id="tEnd" class="tm">0:00</span>
+    </div>
+    <div class="seg" role="group" aria-label="What to play">
+      <button data-src="rec" aria-pressed="true">Recording</button>
+      <button data-src="synth" aria-pressed="false">Phone synth</button>
+      <button data-src="kbd" aria-pressed="false">Keyboard</button>
+    </div>
+  </div>
   <div id="strip" class="strip" role="slider" aria-label="Whole session overview. Tap or drag to move." tabindex="0">
     <canvas id="stripCv"></canvas><div id="stripWin" class="stripWin"></div>
   </div>
-  <div class="tools">
-    <span class="legend"><span class="rh">● Right</span><span class="lh">● Left</span><span>▬ held · ▭ pedal</span></span>
-    <button id="metroBtn" class="soft" aria-expanded="false" aria-controls="metroCard">♩ Metronome</button>
-    <button id="liveBtn" class="soft" hidden>Back to live</button>
-    <button id="clearBtn" class="soft">Clear</button>
-  </div>
+  <div id="recStatus" class="status muted line"></div>
 </section>
 
-<section class="card" id="metroCard" hidden aria-label="Metronome">
-  <div class="metroTop">
+<div id="rail" class="rail">
+<div id="dash" class="dash">
+<section class="card" id="playerMore" hidden>
+  <div class="nameRow"><h3 id="playTitle"></h3><button id="renameBtn" class="soft small" aria-label="Rename this session">✎</button><button id="shareBtn" class="small">Share</button><button id="moreBtn" class="soft small" aria-label="More actions for this session">⋯</button><a id="allSessBtn" class="btnLike soft small" href="#/sessions/all" aria-label="All sessions">▤</a></div>
+  <div class="hint" id="playInfo"></div>
+  <div class="rhyRow"><div id="rhythmInfo" class="hint"></div><button id="rhythmBtn" class="soft small" aria-label="Adjust tempo and meter">Rhythm…</button></div>
+  <div class="seg two" id="viewSeg" role="group" aria-label="Session view">
+    <button data-view="timing" aria-pressed="false">Timing check</button><button data-view="even" aria-pressed="false">Evenness</button>
+  </div>
+  <div class="hint" id="routeHint">With the cable in, the sound plays on the keyboard. Unplug the cable to hear it on the phone.</div>
+  <div id="playStatus" class="status muted"></div>
+  <details class="more"><summary>Save, compare, delete</summary>
+  <div class="actions">
+    <button id="saveMid" class="soft">Save notes (.mid)</button>
+    <button id="saveSnd" class="soft">Save sound</button>
+    <button id="saveJson" class="soft">Save data (.json)</button>
+    <button id="saveXml" class="soft">Save MusicXML</button>
+    <button id="cmpPieceBtn" class="soft">Compare with a piece…</button>
+    <button id="delBtn" class="danger">Delete</button>
+  </div></details>
+</section>
+<section class="card" id="recCard">
+  <div class="hint">Saves in <a id="recFolder" href="#/sessions/default">My sessions</a>.</div>
+  <div class="stats">
+    <div><b id="elapsed">0:00</b><span>time</span></div>
+    <div><b id="noteCount">0</b><span>notes</span></div>
+    <div><div id="meter" aria-label="Microphone level"><div></div></div><span>mic level</span></div>
+  </div>
+  <button id="clearBtn" class="soft wide">Clear the live staff</button>
+  <button id="liveBtn" class="soft wide" hidden>Back to live</button>
+</section>
+</div>
+<div id="dock" class="dock">
+  <div class="metroRow">
     <button id="metroGo" class="metroGo" aria-label="Start the metronome">▶</button>
-    <div class="metroTempo">
-      <div class="step"><button id="bpmDown" aria-label="Slower">−</button><input type="number" id="bpmIn" min="40" max="208" value="100" aria-label="Tempo in beats per minute"><button id="bpmUp" aria-label="Faster">+</button></div>
-      <input type="range" id="bpmRange" min="40" max="208" value="100" aria-label="Tempo">
-    </div>
+    <div class="step bpmStep"><button id="bpmDown" aria-label="Slower">−</button><input type="number" id="bpmIn" min="40" max="208" value="100" aria-label="Tempo in beats per minute"><button id="bpmUp" aria-label="Faster">+</button></div>
+    <button id="metroBtn" class="soft small" aria-expanded="false" aria-controls="metroCard" aria-label="Metronome settings">♩ ⚙</button>
+  </div>
+  <div class="clickRow" role="group" aria-label="Where the click plays">
+    <label class="pill" title="Click on the phone"><input type="checkbox" id="clickSoundChk" checked aria-label="Click on the phone"><span>Phone</span></label>
+    <label class="pill" title="Click on the keyboard"><input type="checkbox" id="clickMidiChk" checked aria-label="Click on the keyboard"><span>Keys</span></label>
+    <label class="pill" title="Click while recording"><input type="checkbox" id="clickRecChk" checked aria-label="Click while recording"><span>REC</span></label>
+    <label class="pill" title="One bar count-in before a recording"><input type="checkbox" id="countInChk" checked aria-label="Count-in: one bar before a recording"><span>Count-in</span></label>
+  </div>
+  <button id="metroStatus" class="metroStatus" type="button">Clicks to: both</button>
+  <input type="text" id="recName" aria-label="Session name" placeholder="Session name" maxlength="60" autocomplete="off">
+</div>
+</div>
+
+<section class="card sheetCard" id="metroCard" hidden aria-label="Metronome settings">
+  <div class="nameRow"><h3>Metronome</h3><button id="metroClose" class="soft small" aria-label="Close the metronome settings">✕</button></div>
+  <div class="metroTop">
+    <div class="metroTempo"><input type="range" id="bpmRange" min="40" max="208" value="100" aria-label="Tempo"></div>
     <button id="tapBtn" class="soft tap" aria-label="Tap the tempo">Tap</button>
   </div>
   <div class="beats" id="beatDots" aria-hidden="true"></div>
@@ -259,56 +420,9 @@
     <button data-meter="2/4" aria-pressed="false">2/4</button><button data-meter="3/4" aria-pressed="false">3/4</button><button data-meter="4/4" aria-pressed="true">4/4</button><button data-meter="6/8" aria-pressed="false">6/8</button>
   </div>
   <label class="check"><input type="checkbox" id="accentChk" checked> Accent on beat 1</label>
-  <label class="check"><input type="checkbox" id="countInChk"> One bar count-in before a recording</label>
-  <label class="check"><input type="checkbox" id="clickSoundChk" checked> Click on the phone sound</label>
-  <label class="check"><input type="checkbox" id="clickMidiChk"> Click on the keyboard (MIDI drum, channel 10)</label>
+  <div class="hint">Count-in: one bar of clicks before the recording starts. REC: the click starts when you tap REC and stops when you tap Stop.</div>
   <div class="hint">In 6/8 the tempo is the dotted quarter, and the metronome clicks every eighth.</div>
 </section>
-
-<div class="cols">
-<section class="card" id="playerCard" hidden>
-  <div class="nameRow"><h3 id="playTitle"></h3><button id="renameBtn" class="soft small" aria-label="Rename this session">✎ Rename</button></div>
-  <div class="hint" id="playInfo"></div>
-  <div class="transport">
-    <button id="playBtn" class="playBtn" aria-label="Play">▶</button>
-    <div><input type="range" id="seek" min="0" max="1000" step="10" value="0" aria-label="Position"><div class="time"><span id="tNow">0:00</span><span id="tEnd">0:00</span></div></div>
-  </div>
-  <div class="seg" role="group" aria-label="What to play">
-    <button data-src="rec" aria-pressed="true">Recording</button>
-    <button data-src="synth" aria-pressed="false">Phone synth</button>
-    <button data-src="kbd" aria-pressed="false">Keyboard</button>
-  </div>
-  <div class="hint" id="routeHint">With the cable in, the sound plays on the keyboard. Unplug the cable to hear it on the phone.</div>
-  <div class="rhyRow"><div id="rhythmInfo" class="hint"></div><button id="rhythmBtn" class="soft small" aria-label="Adjust tempo and meter">Rhythm…</button></div>
-  <div class="seg two" id="viewSeg" role="group" aria-label="Session view">
-    <button data-view="timing" aria-pressed="false">Timing check</button><button data-view="even" aria-pressed="false">Evenness</button>
-  </div>
-  <div id="checkBox" class="checkBox" hidden></div>
-  <div id="playStatus" class="status muted"></div>
-  <div class="actions">
-    <button id="shareBtn" class="full">Share</button>
-    <button id="saveMid" class="soft">Save notes (.mid)</button>
-    <button id="saveSnd" class="soft">Save sound</button>
-    <button id="saveJson" class="soft">Save data (.json)</button>
-    <button id="saveXml" class="soft">Save MusicXML</button>
-    <button id="cmpPieceBtn" class="soft">Compare with a piece…</button>
-    <button id="delBtn" class="danger">Delete</button>
-  </div>
-</section>
-<section class="card" id="recCard">
-  <h2>Record</h2>
-  <input type="text" id="recName" aria-label="Session name" placeholder="Session name" maxlength="60" autocomplete="off">
-  <div class="hint">Saves in <a id="recFolder" href="#/sessions/default">My sessions</a>. Tap the red button to record.</div>
-  <div class="stats">
-    <div><b id="elapsed">0:00</b><span>time</span></div>
-    <div><b id="noteCount">0</b><span>notes</span></div>
-    <div><div id="meter" aria-label="Microphone level"><div></div></div><span>mic level</span></div>
-  </div>
-  <div id="midiStatus" class="status muted">Tap Keyboard to connect.</div>
-  <div id="micStatus" class="status muted">Tap Mic to record the sound too.</div>
-  <div id="recStatus" class="status muted"></div>
-</section>
-</div>
 </main>
 
 <main id="scrSessions" data-screen="sessions" hidden>
@@ -409,12 +523,12 @@
     <div class="row"><span>Sustain pedal</span><span id="sustain">–</span></div>
     <div class="row"><span>Keyboard tempo setting</span><span id="bpm">no MIDI clock</span></div>
     <div class="row"><span>Style start / stop</span><span id="transport">–</span></div>
-    <div class="hint">The keyboard sends its tempo setting as MIDI clock. The METRONOME button sends no MIDI message, so the page cannot show the metronome beats. The click is in the sound recording when the mic hears it.</div>
+    <div class="hint">The keyboard sends its tempo setting as MIDI clock. The keyboard's own METRONOME button sends no MIDI message, so the page cannot show those beats. Use the page metronome: it clicks on the phone and on the keyboard drum kit. The click is in the sound recording when the mic hears it.</div>
     <details class="more"><summary>MIDI log</summary><pre id="log"></pre></details>
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261221-0936</span></footer>
+<footer class="ver">Version <span id="ver">20261222-1151</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
@@ -990,11 +1104,16 @@ function drawLabel(parent, x, y, n, maxW) {
 // Staff scale in px per SVG unit. 1.15 normally; smaller when the staff card must fit a short landscape view.
 let staffSc = 1.15;
 const shortLandscape = () => window.matchMedia && matchMedia('(orientation:landscape) and (max-height:560px)').matches;
+// The main screen does not scroll: the staff gets the height that is left after the top bar, the staff card rows,
+// the dock and a minimum for the dash (portrait). In landscape the staff card has the full height under the top bar.
+const DASH_MIN = 96;
 function staffMaxPx() {
-  if (!shortLandscape()) return 0;
   const card = $('staffCard'), box = $('staffBox');
-  const other = card.offsetHeight - box.offsetHeight; // badge row, strip, tools, padding
-  return innerHeight - 62 - other - 8;                 // 62 = the sticky top bar
+  if (!card.offsetParent) return 0;
+  const other = card.offsetHeight - box.offsetHeight; // badge row, verdict, transport, strip, status line, padding
+  const top = document.querySelector('header.top').offsetHeight;
+  if (shortLandscape()) return innerHeight - top - other - 4; // the transport sits in the right rail (absolute), not under the staff
+  return Math.max(110, innerHeight - top - other - $('dock').offsetHeight - DASH_MIN - 12);
 }
 function drawRest(g, x, staff, gl, color) {
   const y4 = yOf(staff, 4), a = { fill: color, stroke: 'none' };
@@ -1310,12 +1429,15 @@ function bindMidi() {
   if (inputs.length) say($('midiStatus'), true, 'Keyboard: ' + inputs.map(i => i.name || 'unnamed').join(', ') + (midiOut ? ' (in and out)' : ' (in only)'));
   else say($('midiStatus'), false, 'Chrome has MIDI permission, but the phone sees no MIDI device. Check the cable and the adapter.');
   updateSrcButtons();
+  if (metro.on && metro.midi && midiOut && !metro.kitSent) metroKit();
+  updateMetroStatus();
 }
-$('midiBtn').onclick = async () => {
+async function connectMidi() {
   if (!navigator.requestMIDIAccess) { say($('midiStatus'), false, 'This browser cannot use Web MIDI. Use Chrome on Android with an https address.'); return; }
   try { midiAccess = await navigator.requestMIDIAccess({ sysex: false }); midiAccess.onstatechange = bindMidi; bindMidi(); }
   catch (err) { say($('midiStatus'), false, 'MIDI permission failed: ' + err.message); }
-};
+}
+$('midiBtn').onclick = connectMidi;
 
 // ---------- Microphone ----------
 let micStream = null, audioCtx = null, meterSrc = null;
@@ -1412,7 +1534,12 @@ function bestMime() {
 }
 let wakeLock = null, tickTimer = null;
 async function lockScreen() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (_) { wakeLock = null; } }
-document.addEventListener('visibilitychange', () => { if (rec && document.visibilityState === 'visible') lockScreen(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible') return;
+  if (rec || metro.on) lockScreen();
+  if (metro.on && metro.ctx) metro.ctx.resume();
+});
+function unlockScreen() { if (wakeLock && !rec && !metro.on) { wakeLock.release().catch(() => {}); wakeLock = null; } }
 function setFab(on) {
   $('fab').classList.toggle('on', on);
   $('fab').setAttribute('aria-label', on ? 'Stop recording' : 'Record');
@@ -1424,7 +1551,7 @@ async function startRec() {
   if (route.screen !== 'main' && !(route.screen === 'pieces' && pz.on)) location.hash = '#/'; // a play-along take records on the piece screen
   const created = new Date();
   rec = { id: created.getTime(), created, t0: performance.now(), events: [], clock: [], chunks: [], audioStartMs: null, recorder: null, mime: null, metro: null, countIn: metro.countIn };
-  if (metro.countIn && !metro.on) metroStart(); // the first bar of clicks is the count-in
+  if ((metro.recClick || metro.countIn) && !metro.on) metroStart(true); // Record starts the click; with Count-in its first bar is the count-in
   const cur = rec; // the last chunk arrives after Stop clears rec
   if (micStream && window.MediaRecorder) {
     const mime = bestMime();
@@ -1453,7 +1580,8 @@ async function stopRec() {
   clearInterval(tickTimer);
   const endMs = performance.now() - r.t0;
   if (r.recorder && r.recorder.state !== 'inactive') await new Promise(res => { r.recorder.onstop = res; r.recorder.stop(); });
-  if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
+  if (metro.on && metro.byRec) metroStop(); // a click that Record started stops with Record; a click started with ▶ keeps going
+  unlockScreen();
   setFab(false); document.body.classList.remove('recording');
   $('micPick').disabled = false;
   const firstMidiMs = r.events.length ? r.events[0].t : null;
@@ -1527,7 +1655,7 @@ function selectSession(s) {
   rebuildPlayCols();
   newAudioElement();
   if (player.src === 'rec' && !s.audio) player.src = 'synth';
-  $('playerCard').hidden = false;
+  showPlayerPanels(true);
   showPlayerHead();
   $('seek').max = Math.max(10, Math.round(s.durationMs));
   $('tEnd').textContent = formatTime(s.durationMs);
@@ -1537,6 +1665,11 @@ function selectSession(s) {
   updateSrcButtons(); showPos(); renderLists();
   setStaffMode('play');
   prepareSheet(s);
+}
+function showPlayerPanels(on) {
+  $('playerCard').hidden = !on; $('playerMore').hidden = !on;
+  document.body.classList.toggle('has-player', on);
+  strip.key = null;
 }
 function showPos() {
   $('seek').value = Math.round(player.T);
@@ -1772,7 +1905,7 @@ $('saveSnd').onclick = () => { const f = player.s && filesFor(player.s).snd; if 
 $('saveJson').onclick = () => player.s && download(filesFor(player.s).json);
 async function deleteSession(s) {
   if (!confirm('Delete "' + s.name + '"? This cannot be undone.')) return;
-  if (player.s === s) { stopPlay(); player.s = null; newAudioElement(); $('playerCard').hidden = true; setStaffMode('live'); }
+  if (player.s === s) { stopPlay(); player.s = null; newAudioElement(); showPlayerPanels(false); setStaffMode('live'); }
   await dbDel(s.id);
   sessions = sessions.filter(x => x.id !== s.id);
   renderLists();
@@ -1910,26 +2043,41 @@ async function loadAll() {
 // Each click time is also converted to the performance clock, which is the clock of the MIDI events and the session.
 const metroSaved = (() => { try { return JSON.parse(localStorage.getItem('piano-metro') || '{}') || {}; } catch (_) { return {}; } })();
 const metro = { on: false, bpm: clampBpm(metroSaved.bpm || 100), meter: METRO_METERS[metroSaved.meter] ? metroSaved.meter : '4/4',
-  accent: metroSaved.accent !== false, countIn: !!metroSaved.countIn, sound: metroSaved.sound !== false, midi: !!metroSaved.midi,
+  accent: metroSaved.accent !== false, countIn: metroSaved.countIn !== false, sound: metroSaved.sound !== false, midi: metroSaved.midi !== false,
+  recClick: metroSaved.recClick !== false, byRec: false, kitSent: false,
   ctx: null, gain: null, timer: 0, next: 0, i: 0, taps: [], log: [] };
-function saveMetro() { localStorage.setItem('piano-metro', JSON.stringify({ bpm: metro.bpm, meter: metro.meter, accent: metro.accent, countIn: metro.countIn, sound: metro.sound, midi: metro.midi })); }
+function saveMetro() { localStorage.setItem('piano-metro', JSON.stringify({ bpm: metro.bpm, meter: metro.meter, accent: metro.accent, countIn: metro.countIn, sound: metro.sound, midi: metro.midi, recClick: metro.recClick })); }
 function ctxToPerf(ctx, t) {
   const ts = ctx.getOutputTimestamp ? ctx.getOutputTimestamp() : null;
   if (ts && ts.performanceTime > 0) return ts.performanceTime + (t - ts.contextTime) * 1000;
   return performance.now() + (t - ctx.currentTime) * 1000;
 }
-const DRUM = { 2: [76, 120], 1: [77, 100], 0: [77, 80] }; // GM Hi / Low Wood Block on channel 10
+// PSR-E363 Owner's Manual p. 67 (Standard Kit 1): MIDI note 22 = Metronome Bell, 21 = Metronome Click.
+// shortcut: if the keyboard plays nothing for 21/22, change to 76/77 (Wood Block H/L), same kit select.
+const DRUM = { 2: [22, 127], 1: [21, 110], 0: [21, 110] };
+// Bank MSB 127, LSB 0, program 0 = Standard Kit 1 on channel 10 (Owner's Manual p. 63), then channel volume 127.
+const KIT_SELECT = [[0xB9, 0, 127], [0xB9, 32, 0], [0xC9, 0], [0xB9, 7, 127]];
+function metroKit() {
+  if (!midiOut) return;
+  try { for (const m of KIT_SELECT) midiOut.send(m); metro.kitSent = true; } catch (_) {}
+}
+// The phone click: square wave, 2000 Hz on beat 1 and 1500 Hz on other beats, peak 0.9 / 0.7, 1 ms attack,
+// 20 ms hold (the 15 ms of the spec gave 28 ms above -20 dB, under its own 30 ms target), exponential fall to 0.001 at 60 ms,
+// stop at 70 ms. Master gain 1.0.
+const CLICK = { hz: [1500, 1500, 2000], peak: [0.7, 0.7, 0.9], attack: 0.001, hold: 0.021, fall: 0.06, stop: 0.07 };
 function metroClick(when, level) {
   const ctx = metro.ctx, perf = metro.perf0 + (when - metro.ctx0) * 1000; // one mapping per start: the click gaps stay exact
+  const lv = metro.accent ? level : 0;
   if (metro.sound) {
     const o = ctx.createOscillator(), g = ctx.createGain();
-    o.type = 'square'; o.frequency.value = level === 2 && metro.accent ? 1760 : level === 1 && metro.accent ? 1320 : 990;
-    const peak = level === 2 && metro.accent ? 0.5 : 0.3;
-    g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(peak, when + 0.002); g.gain.exponentialRampToValueAtTime(0.001, when + 0.04);
-    o.connect(g); g.connect(metro.gain); o.start(when); o.stop(when + 0.05);
+    o.type = 'square'; o.frequency.value = CLICK.hz[lv];
+    g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(CLICK.peak[lv], when + CLICK.attack);
+    g.gain.setValueAtTime(CLICK.peak[lv], when + CLICK.hold); g.gain.exponentialRampToValueAtTime(0.001, when + CLICK.fall);
+    o.connect(g); g.connect(metro.gain); o.start(when); o.stop(when + CLICK.stop);
   }
   if (metro.midi && midiOut) {
-    const [note, vel] = DRUM[metro.accent ? level : 0];
+    if (!metro.kitSent) metroKit();
+    const [note, vel] = DRUM[lv];
     try { midiOut.send([0x99, note, vel], perf); midiOut.send([0x89, note, 0], perf + 60); } catch (_) {}
   }
   metro.log.push(perf); if (metro.log.length > 64) metro.log.shift();
@@ -1947,44 +2095,73 @@ function metroClick(when, level) {
 }
 function showBeat(k) {
   [...$('beatDots').children].forEach((d, i) => d.classList.toggle('on', i === k));
+  $('metroGo').classList.toggle('beat', k === 0);
   if (rec && rec.metro && rec.metro.countIn && rec.metro.firstDownbeatMs == null) {
     $('staffMode').textContent = 'Count-in ' + (METRO_METERS[metro.meter] - k);
   } else if (rec) $('staffMode').textContent = '● Rec';
 }
+// A click more than 30 ms in the past is skipped (a stalled or hidden page), and the next click stays on the beat grid.
+const LATE_S = 0.03;
 function metroTick() {
-  const ctx = metro.ctx;
+  const ctx = metro.ctx, step = () => clickMs(metro.bpm, metro.meter) / 1000;
+  if (metro.next < ctx.currentTime - LATE_S) {
+    const k = Math.ceil((ctx.currentTime - LATE_S - metro.next) / step());
+    metro.next += k * step(); metro.i += k;
+  }
   while (metro.next < ctx.currentTime + 0.12) {
+    // With "With REC" off, a click that Record started plays the count-in bar only.
+    if (metro.byRec && !metro.recClick && metro.i >= METRO_METERS[metro.meter]) {
+      if (rec && rec.metro && rec.metro.firstDownbeatMs == null) rec.metro.firstDownbeatMs = Math.round((metro.perf0 + (metro.next - metro.ctx0) * 1000 - rec.t0) * 10) / 10;
+      metroStop(); return;
+    }
     metroClick(metro.next, clickLevel(metro.i, metro.meter));
     metro.i++;
-    metro.next += clickMs(metro.bpm, metro.meter) / 1000;
+    metro.next += step();
   }
 }
-function metroStart() {
+function metroStart(byRec) {
   if (!metro.ctx) {
     metro.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    metro.gain = metro.ctx.createGain(); metro.gain.gain.value = 0.6; metro.gain.connect(metro.ctx.destination);
+    metro.gain = metro.ctx.createGain(); metro.gain.gain.value = 1.0; metro.gain.connect(metro.ctx.destination);
   }
   metro.ctx.resume();
-  metro.on = true; metro.i = 0; metro.next = metro.ctx.currentTime + 0.08;
+  metro.on = true; metro.byRec = !!byRec; metro.i = 0; metro.kitSent = false; metro.next = metro.ctx.currentTime + 0.08;
   metro.ctx0 = metro.next; metro.perf0 = ctxToPerf(metro.ctx, metro.next);
+  if (metro.midi && midiOut) metroKit();
   metroTick(); metro.timer = setInterval(metroTick, 25);
+  if (metro.midi && !midiOut) connectMidi(); // the keyboard click needs the MIDI output: connect it now, inside the same tap
+  lockScreen();
   updateMetroUi();
 }
-function metroStop() { metro.on = false; clearInterval(metro.timer); [...$('beatDots').children].forEach(d => d.classList.remove('on')); updateMetroUi(); }
+function metroStop() {
+  metro.on = false; metro.byRec = false; clearInterval(metro.timer);
+  [...$('beatDots').children].forEach(d => d.classList.remove('on'));
+  unlockScreen(); updateMetroUi();
+}
 function setBpm(b) { metro.bpm = clampBpm(b); saveMetro(); updateMetroUi(); }
+function updateMetroStatus() {
+  const st = $('metroStatus'), kbdMissing = metro.midi && !midiOut;
+  const to = metro.sound && metro.midi && midiOut ? 'both' : metro.midi && midiOut ? 'keyboard' : metro.sound ? 'phone' : 'nowhere (turn on Phone or Keyboard)';
+  st.textContent = kbdMissing ? 'Keyboard not connected: tap to connect' + (metro.sound ? ' · clicks to: phone' : '') : 'Clicks to: ' + to;
+  st.classList.toggle('warn', kbdMissing || (!metro.sound && !metro.midi));
+}
 function updateMetroUi() {
   $('bpmIn').value = metro.bpm; $('bpmRange').value = metro.bpm;
   $('metroGo').textContent = metro.on ? '■' : '▶'; $('metroGo').classList.toggle('on', metro.on);
   $('metroGo').setAttribute('aria-label', metro.on ? 'Stop the metronome' : 'Start the metronome');
   $('metroBtn').classList.toggle('on', metro.on);
-  $('metroBtn').textContent = '♩ ' + (metro.on ? metro.bpm : 'Metronome');
   for (const b of document.querySelectorAll('#meterSeg button')) b.setAttribute('aria-pressed', String(b.dataset.meter === metro.meter));
   const n = METRO_METERS[metro.meter], dots = $('beatDots');
   if (dots.children.length !== n) { dots.innerHTML = ''; for (let i = 0; i < n; i++) { const d = document.createElement('i'); if (clickLevel(i, metro.meter)) d.className = 'acc'; dots.append(d); } }
-  $('accentChk').checked = metro.accent; $('countInChk').checked = metro.countIn; $('clickSoundChk').checked = metro.sound; $('clickMidiChk').checked = metro.midi;
+  $('accentChk').checked = metro.accent; $('countInChk').checked = metro.countIn; $('clickSoundChk').checked = metro.sound; $('clickMidiChk').checked = metro.midi; $('clickRecChk').checked = metro.recClick;
+  updateMetroStatus();
 }
-$('metroBtn').onclick = () => { const open = $('metroCard').hidden; $('metroCard').hidden = !open; $('metroBtn').setAttribute('aria-expanded', String(open)); };
-$('metroGo').onclick = () => { if (metro.on) metroStop(); else metroStart(); };
+function showMetroCard(open) { $('metroCard').hidden = !open; $('metroBtn').setAttribute('aria-expanded', String(open)); }
+$('metroBtn').onclick = e => { e.stopPropagation(); showMetroCard($('metroCard').hidden); };
+$('metroClose').onclick = () => showMetroCard(false);
+document.addEventListener('click', e => { if (!$('metroCard').hidden && !e.target.closest('#metroCard, #dock')) showMetroCard(false); });
+$('metroGo').onclick = () => { if (metro.on) metroStop(); else metroStart(false); };
+$('metroStatus').onclick = () => { if (metro.midi && !midiOut) connectMidi(); };
 $('bpmDown').onclick = () => setBpm(metro.bpm - 1);
 $('bpmUp').onclick = () => setBpm(metro.bpm + 1);
 $('bpmIn').onchange = () => setBpm(Number($('bpmIn').value) || metro.bpm);
@@ -1998,8 +2175,9 @@ $('tapBtn').onclick = () => {
 for (const b of document.querySelectorAll('#meterSeg button')) b.onclick = () => { metro.meter = b.dataset.meter; saveMetro(); updateMetroUi(); };
 $('accentChk').onchange = e => { metro.accent = e.target.checked; saveMetro(); };
 $('countInChk').onchange = e => { metro.countIn = e.target.checked; saveMetro(); };
-$('clickSoundChk').onchange = e => { metro.sound = e.target.checked; saveMetro(); };
-$('clickMidiChk').onchange = e => { metro.midi = e.target.checked; saveMetro(); if (metro.midi && !midiOut) say($('recStatus'), false, 'Tap Keyboard first, so the clicks can go to the keyboard.'); };
+$('clickRecChk').onchange = e => { metro.recClick = e.target.checked; saveMetro(); };
+$('clickSoundChk').onchange = e => { metro.sound = e.target.checked; saveMetro(); updateMetroStatus(); };
+$('clickMidiChk').onchange = e => { metro.midi = e.target.checked; saveMetro(); if (metro.midi && !midiOut) connectMidi(); else if (metro.midi && metro.on) metroKit(); updateMetroStatus(); };
 updateMetroUi();
 
 // ---------- Rhythm marks (rhythm.js) ----------
@@ -2166,12 +2344,22 @@ function noteColor(n) {
   if (!m || !m.status) return n.hand === 'right' ? 'var(--rh)' : 'var(--lh)';
   return m.status === 'played' ? 'var(--ok)' : m.status === 'wrong' ? 'var(--bad)' : MISSED;
 }
+// Piece staff scale: 1.15, smaller when the screen is short, so the staff and its controls fit without a page scroll.
+function pieceScale(height) {
+  const view = $('pieceView'); if (view.hidden) return 1.15;
+  const h = el => el && !el.hidden ? el.offsetHeight : 0;
+  // Keep the title row, the summary (or room for it), the tools and the legend on screen; the hints may scroll in the card.
+  const rows = h(view.querySelector('.nameRow')) + Math.max(h($('cmpBox')), 50) + h(view.querySelector('.pieceTools')) + h(view.querySelector('.pieceLegend')) + 34;
+  const free = shortLandscape() ? view.clientHeight - 20 : view.clientHeight - rows;
+  return Math.max(0.5, Math.min(1.15, free / height));
+}
 function drawPiece() {
   const svg = $('pieceSvg'), p = pz.piece; if (!p) return;
-  const L = pieceLayout(p, 1), sc = 1.15, width = Math.ceil(L.width);
+  const L = pieceLayout(p, 1), width = Math.ceil(L.width);
   const ys = p.notes.map(n => { const s = pieceStaffPos(n); return yOf(s.staff, s.pos); });
   const top = Math.min(yOf('treble', 8) - 34, ...ys.map(y => y - 28)), bottom = Math.max(yOf('bass', 0) + 30, ...ys.map(y => y + 30));
   const height = bottom - top;
+  const sc = pieceScale(height);
   svg.setAttribute('viewBox', `0 ${top} ${width} ${height}`);
   svg.setAttribute('width', Math.round(width * sc)); svg.setAttribute('height', Math.round(height * sc));
   svg.textContent = '';
@@ -2298,6 +2486,7 @@ function renderPieces() {
   if (route.screen !== 'pieces') return;
   const rec = route.piece ? pz.list.find(p => String(p.id) === route.piece) : null;
   $('pieceLib').hidden = !!rec; $('pieceView').hidden = !rec; $('photoCard').hidden = !!rec;
+  document.body.classList.toggle('piece-open', !!rec);
   if (!rec) {
     if (pz.on) stopFollow();
     renderPhotoList();
@@ -2480,6 +2669,7 @@ function showLiveScore() {
 }
 // Compare view: the marks, the score per hand, the worst bars, the tempo and the timing.
 function showCompare(r, what) {
+  if (document.body.classList.contains('piece-open')) $('pieceView').scrollTop = 0; // the summary sits above the staff: bring it back on screen
   const pc = v => v == null ? '–' : Math.round(v) + '%';
   const tile = (v, l) => '<div><b>' + v + '</b><span>' + l + '</span></div>';
   let h = '<div class="verdict">' + escH(what) + ': ' + pc(r.total.pct) + ' right</div>';
@@ -2558,6 +2748,8 @@ function updateMode() {
   $('lhChannel').value = String(opts.lhChannel);
   $('splitName').textContent = noteName(opts.split, opts.names);
   for (const b of document.querySelectorAll('#namesSeg button')) b.setAttribute('aria-pressed', String(b.dataset.names === opts.names));
+  $('namesBtn').textContent = opts.names === 'letter' ? 'C D' : 'Do Re';
+  $('namesBtn').setAttribute('aria-label', 'Note names: ' + (opts.names === 'letter' ? 'C D E' : 'Do Re Mi') + '. Tap to change.');
   $('zoomName').textContent = '×' + ZOOMS[zoomIdx];
   $('modeHint').textContent = byChannel
     ? 'Notes on the selected channel go to the left hand. Turn on SPLIT on the keyboard. The MIDI log shows the channel of each note.'
@@ -2572,9 +2764,12 @@ $('splitDown').onclick = () => { opts.split = Math.max(36, opts.split - 1); rest
 $('splitUp').onclick = () => { opts.split = Math.min(84, opts.split + 1); restaff(); };
 $('zoomOut').onclick = () => { zoomIdx = Math.max(0, zoomIdx - 1); updateMode(); render(); };
 $('zoomIn').onclick = () => { zoomIdx = Math.min(ZOOMS.length - 1, zoomIdx + 1); updateMode(); render(); };
-for (const b of document.querySelectorAll('#namesSeg button')) b.onclick = () => { opts.names = b.dataset.names; updateMode(); $('last').textContent = ''; render(); prepareSheet(player.s); };
+function setNames(n) { opts.names = n; updateMode(); $('last').textContent = ''; render(); prepareSheet(player.s); }
+for (const b of document.querySelectorAll('#namesSeg button')) b.onclick = () => setNames(b.dataset.names);
+$('namesBtn').onclick = () => setNames(opts.names === 'letter' ? 'solfege' : 'letter'); // the frequent setting, on the staff
+$('moreBtn').onclick = () => player.s && openActions(player.s);
 $('clearBtn').onclick = () => { liveCols = []; liveEnd = null; updateLiveBtn(); logLines.length = 0; $('log').textContent = ''; $('last').textContent = ''; render(); };
-window.addEventListener('resize', () => { strip.key = null; render(); });
+window.addEventListener('resize', () => { strip.key = null; render(); if (route.screen === 'pieces' && pz.piece) drawPiece(); });
 $('ver').textContent = document.querySelector('meta[name="piano-tools-version"]').content;
 applyTheme(theme);
 updateMode();
