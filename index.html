@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261222-1707">
+<meta name="piano-tools-version" content="20261222-1726">
 <title>Piano</title>
 <style>
   :root {
@@ -610,6 +610,15 @@
   .metroPop .bpmStep button { background:var(--surface2); border-radius:12px; }
   .metroPop .tap { min-width:48px !important; width:48px; padding:0 !important; }
   @media (orientation:landscape) and (max-height:560px) { .metroPop .tap { min-width:44px !important; width:44px; } }
+  @media not ((orientation:landscape) and (max-height:560px)) {
+    /* round 11, third pass: ♩ ▾ and the session name share the REC bar, left and right of the centred REC, so the staff keeps its height */
+    #dock { position:fixed !important; z-index:26; left:max(var(--s4), calc(50% - 364px)); right:max(var(--s4), calc(50% - 364px)); bottom:0; height:var(--rec-bar);
+      margin:0 !important; padding:0 0 env(safe-area-inset-bottom) !important; display:flex !important; align-items:center; gap:var(--s2); background:transparent; pointer-events:none; }
+    #dock > * { pointer-events:auto; }
+    #dock > #recName { margin-left:auto; width:calc(50% - var(--fab-size) / 2 - var(--s4)); min-width:0; flex:none; }
+    #rail { padding-bottom:var(--rec-bar); }
+  }
+  .metroPop .metroStatus, .metroPop .beats { display:none !important; } /* round 11: the sheet stays under the strip; ♩ shows the state (red ring) and its title has the status text */
 </style>
 </head>
 <body>
@@ -787,7 +796,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261222-1707</span></footer>
+<footer class="ver">Version <span id="ver">20261222-1726</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
@@ -1397,7 +1406,7 @@ function drawLabel(parent, x, y, n, maxW, f = 1) { // f: size factor in staff un
 }
 // Staff scale in px per SVG unit. 1.15 normally; smaller when the staff card must fit a short landscape view.
 let staffSc = 1.15;
-const STAFF_CAP = 1.15; // shortcut: 1.45 grows the portrait staff 275 -> 334 px but makes #stripWin shift at x1.5 (jitter.test.js); raise it after the strip window is fixed
+const STAFF_CAP = 1.35; // round 11: the live staff grows into the free height; 1.35 leaves room for the metronome sheet under the strip
 const shortLandscape = () => window.matchMedia && matchMedia('(orientation:landscape) and (max-height:560px)').matches;
 // The main screen does not scroll: the staff gets the height that is left after the top bar, the staff card rows,
 // the dock and a minimum for the dash (portrait). In landscape the staff card has the full height under the top bar.
@@ -1623,7 +1632,7 @@ function drawStrip(cols, t0, t1, a, b, key, nowT, bars) {
   }
   strip.t0 = t0; strip.t1 = t1;
   const win = stripWindow(t0, t1, a, b);
-  $('stripWin').style.left = (win.left * 100).toFixed(2) + '%';
+  $('stripWin').style.left = '0'; $('stripWin').style.transform = 'translateX(' + (win.left * ($('strip').clientWidth || 0)).toFixed(1) + 'px)'; // a transform moves the window with no layout shift
   $('stripWin').style.width = (win.width * 100).toFixed(2) + '%';
   box.setAttribute('aria-valuenow', Math.round(b - t0));
 }
