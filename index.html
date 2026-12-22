@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261222-1413">
+<meta name="piano-tools-version" content="20261222-1439">
 <title>Piano</title>
 <style>
   :root {
@@ -456,6 +456,22 @@
   }
   body:not([data-screen="main"]) header.top .metroFold { display:none !important; } /* ♩ belongs to the main screen only */
   header.top .metroFold { margin-left:4px; flex:none; }
+  /* ---- Round 9e (ux-retest-1413 N4, N8-N12) ---- */
+  .pill .sh { display:none; }
+  @media (orientation:landscape) and (max-height:560px) {
+    .pill .lg { display:none; } .pill .sh { display:inline; } /* N9: "Count" fits the one-row pill */
+    header.top .staffHead { flex:1 1 auto; min-width:0; }
+    header.top .staffHead > button { flex:none; } /* N8: the buttons never shrink under their text; the last-note text gives way */
+    header.top #last { flex:0 1 9em; width:auto; min-width:0; }
+    header.top .staffHead .aa { min-width:44px; width:auto; padding:0 8px; white-space:nowrap; } /* N11 */
+    header.top .metroFold { margin-left:0; }
+    .bpmStep button { min-width:44px; } /* N10 */
+    .bpmStep input { width:2.2em; }
+    .metroRow .metroGo { min-width:48px; padding:0 4px; }
+    .metroRow #metroBtn { min-width:40px; padding:0 4px; }
+    body.has-player.metro-open:not(.recording) .rail { padding-top:106px; } /* N12: 4 px between the source row and the metronome row */
+    .toast { left:max(10px, calc(50% - 370px)); transform:none; top:56px; max-width:440px; } /* N4: over the staff body, left of the right column */
+  }
 </style>
 </head>
 <body>
@@ -516,7 +532,7 @@
     <label class="pill" title="Click on the phone"><input type="checkbox" id="clickSoundChk" checked aria-label="Click on the phone"><span>Phone</span></label>
     <label class="pill" title="Click on the keyboard"><input type="checkbox" id="clickMidiChk" checked aria-label="Click on the keyboard"><span>Keys</span></label>
     <label class="pill" title="Click while recording"><input type="checkbox" id="clickRecChk" checked aria-label="Click while recording"><span>REC</span></label>
-    <label class="pill" title="One bar count-in before a recording"><input type="checkbox" id="countInChk" checked aria-label="Count-in: one bar before a recording"><span>Count-in</span></label>
+    <label class="pill" title="One bar count-in before a recording"><input type="checkbox" id="countInChk" checked aria-label="Count-in: one bar before a recording"><span class="lg">Count-in</span><span class="sh">Count</span></label>
   </div>
   <div id="metroStatus" class="metroStatus" role="status">Clicks to: both</div>
   <input type="text" id="recName" aria-label="Session name" placeholder="Session name" maxlength="60" autocomplete="off">
@@ -644,7 +660,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261222-1413</span></footer>
+<footer class="ver">Version <span id="ver">20261222-1439</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
