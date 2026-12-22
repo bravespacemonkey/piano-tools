@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261222-1618">
+<meta name="piano-tools-version" content="20261222-1635">
 <title>Piano</title>
 <style>
   :root {
@@ -683,7 +683,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261222-1618</span></footer>
+<footer class="ver">Version <span id="ver">20261222-1635</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
@@ -1160,7 +1160,7 @@ function labelPlan(items, pad = 1.5) {
   return items.map(it => { if (it.x - it.w / 2 >= right + pad) { right = it.x + it.w / 2; return true; } return false; });
 }
 // Staff scale: 1.15 px per unit, smaller when the staff must fit a short view (landscape).
-const staffScale = (heightUnits, maxPx) => Math.max(0.6, Math.min(1.15, maxPx > 0 ? maxPx / heightUnits : 1.15));
+const staffScale = (heightUnits, maxPx, cap = 1.15) => Math.max(0.6, Math.min(cap, maxPx > 0 ? maxPx / heightUnits : 1.15));
 
 // ---- Pieces (round 7): the written piece on the grand staff ----
 // Staff position of a written note: steps above the bottom line, from the written step and octave (so B♭ sits on the B line).
@@ -1293,6 +1293,7 @@ function drawLabel(parent, x, y, n, maxW, f = 1) { // f: size factor in staff un
 }
 // Staff scale in px per SVG unit. 1.15 normally; smaller when the staff card must fit a short landscape view.
 let staffSc = 1.15;
+const STAFF_CAP = 1.15; // shortcut: 1.45 grows the portrait staff 275 -> 334 px but makes #stripWin shift at x1.5 (jitter.test.js); raise it after the strip window is fixed
 const shortLandscape = () => window.matchMedia && matchMedia('(orientation:landscape) and (max-height:560px)').matches;
 // The main screen does not scroll: the staff gets the height that is left after the top bar, the staff card rows,
 // the dock and a minimum for the dash (portrait). In landscape the staff card has the full height under the top bar.
@@ -1360,7 +1361,7 @@ function drawStaff(cols, now, cursor, target, marks, again) {
     if (k >= 0.999) { top = fTop; labelTop = fLabelTop; }
     height = framePx / (sc * (k >= 0.999 ? 1 : k));
     if (!again) { // fit the view: redraw once at the new scale or zoom
-      const maxPx = staffMaxPx(), want = staffScale(fA, maxPx > 0 ? maxPx - LAB_ROOM_PX : 0);
+      const maxPx = staffMaxPx(), want = staffScale(fA, maxPx > 0 ? maxPx - LAB_ROOM_PX : 0, STAFF_CAP);
       const kk = k >= 0.999 ? 1 : k;
       if (Math.abs(want - staffSc) > 0.01 || Math.abs(kk - staffK) > 0.01) { staffSc = want; staffK = kk; return drawStaff(cols, now, cursor, target, marks, true); }
     }
