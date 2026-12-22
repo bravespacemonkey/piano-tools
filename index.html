@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261222-1635">
+<meta name="piano-tools-version" content="20261222-1707">
 <title>Piano</title>
 <style>
   :root {
@@ -506,6 +506,110 @@
     .metroPop .clickRow { flex-wrap:nowrap; }
     .metroPop .pill { flex:1 1 0; font-size:12px; }
   }
+  /* ---- Round 11: ui-principles-audit.md Part 4. Spacing scale 4/8/12/16/24/32; targets 48 px (44 px floor in the 256 px landscape);
+     8 px between targets; 16 px side margins; REC centred in a fixed bottom bar; the metronome options as a bottom sheet ---- */
+  :root { --s1:4px; --s2:8px; --s3:12px; --s4:16px; --s6:24px; --s8:32px; }
+  .top, header.top { gap:var(--s2); }
+  .staffHead, .actRow, .clickRow, .nameRow, .dlgBtns, .actions, .actList, .sess, .tools, .crumbs { gap:var(--s2) !important; }
+  .seg { gap:var(--s2); padding:var(--s1); }
+  .menu { gap:var(--s2); padding:var(--s2); }
+  .frow + .frow { margin-top:var(--s2); }
+  .sess + .sess { margin-top:var(--s2); }
+  .sess .ib.more { margin-left:var(--s2); } /* piece Delete: 16 px from ✎ */
+  #infoDlg #delBtn { grid-column:1 / -1; margin-top:var(--s2); } /* session Delete: its own full row, 16 px under the other actions */
+  .step { gap:var(--s2); padding:0 var(--s1); }
+  #pieceView > .nameRow #delPieceBtn { margin-left:var(--s2); }
+  .pill, .actRow .seg button, .seg button { font-size:14px !important; }
+  details.debug summary { min-height:48px; display:flex; align-items:center; }
+  .metroPop .popRow { display:flex; align-items:center; gap:var(--s2); }
+  .metroPop .popRow .seg { flex:1 1 auto; margin:0; grid-template-columns:repeat(4, minmax(0, 1fr)); }
+  .metroPop .popRow > .pill { flex:none; padding:0 var(--s3); }
+  .metroPop .popGo { flex:none; width:48px; min-width:48px; padding:0; font-size:18px; border-radius:24px; }
+  .metroPop .popGo.on { background:var(--rec); color:#fff; }
+  .metroPop .bpmStep { flex:1 1 auto; justify-content:space-between; }
+  .metroPop #metroClose { flex:none; width:48px; min-width:48px; padding:0; }
+  .metroPop .clickRow { flex-wrap:nowrap; }
+  .metroPop .pill { flex:1 1 0; padding:0 var(--s1); }
+  .metroPop .pill .sh { display:none; } .metroPop .pill .lg { display:inline; }
+  .metroPop .beats { justify-content:center; margin:0; gap:var(--s1); }
+  .metroPop .beats i { width:8px; height:8px; } .metroPop .beats i.acc { width:12px; height:12px; }
+  .metroPop { padding:var(--s3); gap:var(--s2); }
+  @media not ((orientation:landscape) and (max-height:560px)) {
+    :root { --fab-size:72px; --fab-gap:8px; --rec-bar:calc(var(--fab-size) + var(--fab-gap) * 2 + env(safe-area-inset-bottom)); }
+    body { padding-left:var(--s4); padding-right:var(--s4); }
+    .menu { left:max(16px, calc(50% - 370px)); }
+    /* 48 px targets */
+    button, .chip, .btnLike, select, input[type=text], input[type=number], .pill, .seg button, .actRow > button, .actRow > a, button.small, button.badge, .staffHead .aa, .menu a, .crumbs a { min-height:48px !important; }
+    .chip.icon, .actRow > button, .actRow > a, .step button, #metroClose, #renamePieceBtn, .sess .ib { min-width:48px !important; }
+    .metroCtl .metroGo, .metroCtl .metroMore, .playerCard .playBtn { height:48px; min-height:48px; }
+    .metroCtl .metroMore { width:48px; min-width:48px; }
+    .metroCtl .metroGo { width:64px; min-width:64px; border-radius:24px; }
+    .playerCard .playBtn { width:48px; }
+    .playerCard input[type=range] { height:48px; }
+    .playerCard .transport { grid-template-columns:48px auto 1fr auto; gap:var(--s2); }
+    .playerCard .seg { margin-top:var(--s2); }
+    /* REC: centred in a fixed bottom bar on every screen; the rows above use the full width */
+    body[data-screen="main"] .fabDock { display:block; height:var(--rec-bar); }
+    .fabDock { height:var(--rec-bar); }
+    body[data-screen="main"] .fab, .fab { left:50%; right:auto; transform:translateX(-50%); bottom:calc(var(--fab-gap) + env(safe-area-inset-bottom)); }
+    .dock, body.has-player:not(.recording) .dock { padding:var(--s2) 0 0 !important; margin-bottom:var(--rec-bar); min-height:0 !important; column-gap:var(--s2); }
+    body { padding-bottom:calc(var(--rec-bar) + var(--s4)); }
+    body[data-screen="main"] { padding-bottom:0; }
+    /* review: the views get their own row with 14 px labels; ✎ Share ⋯ ▤ sit in a centred row under it */
+    .actRow { flex-wrap:wrap; justify-content:center; row-gap:var(--s2); }
+    .actRow .seg { flex:1 1 100%; order:-1; }
+    .dash #playerMore { padding:var(--s1) var(--s3); }
+    /* the toast sits above the REC bar, never over the staff */
+    .toast { top:auto !important; bottom:calc(var(--rec-bar) + var(--s2)); }
+    /* the metronome options: a bottom sheet over the control row and the REC bar, under the staff and the strip */
+    .metroPop { left:var(--s4) !important; right:var(--s4); bottom:calc(var(--s2) + env(safe-area-inset-bottom)) !important; top:auto !important; width:auto; max-width:728px; margin-inline:auto; border-radius:16px; }
+  }
+  @media (orientation:landscape) and (max-height:560px) {
+    body[data-screen="main"] { padding-left:calc(var(--s4) + env(safe-area-inset-left)); }
+    body { padding-left:calc(var(--s4) + env(safe-area-inset-left)); }
+    .metroPop .popGo, .metroPop #metroClose { width:44px; min-width:44px; }
+    .metroPop .popRow .bpmStep button { min-width:44px; }
+    .metroPop { padding:var(--s2); gap:var(--s2); }
+    .metroPop .pill { font-size:14px !important; }
+    .metroPop .pill .lg { display:none; } .metroPop .pill .sh { display:inline; }
+    .metroPop .metroStatus { display:none; } /* the status is the title of ♩; the sheet must fit 256 px */
+    .metroPop .beats { display:none; }
+    /* the options sit over the right column and REC, never over the staff or the strip */
+    .actRow .seg { padding:0; } .dash #playerMore { padding:0 !important; } /* the review rows fit the 208 px rail with no inner scroll */
+    .metroPop { top:auto !important; bottom:var(--s2) !important; left:auto !important; right:calc(max(var(--s2), (100vw - 760px) / 2) + env(safe-area-inset-right)); width:336px; max-height:calc(100vh - 56px); overflow:visible; }
+    .toast { left:auto !important; right:calc(var(--fab-size) + 22px + env(safe-area-inset-right)); top:auto !important; bottom:var(--s2); max-width:250px; }
+  }
+  /* round 11, second pass */
+  body:has(#metroCard:not([hidden])) #fab, body:has(#metroCard:not([hidden])) #fabDock { display:none; } /* the sheet covers REC: it has its own ▶/■ and ✕ */
+  body:has(#metroCard:not([hidden])) #dock { visibility:hidden; } /* covered by the sheet; it keeps its place, so the staff does not move */
+  .logDays .d span { font-size:12px; }
+  #scrSettings .step { margin-inline:auto; }
+  .rhyRow { flex-wrap:wrap; } #rhythmBtn { flex:1 1 100%; }
+  .stats > div:last-child { grid-column:1 / -1; } #recFolder { width:100%; }
+  .crumbs a { flex:1 1 auto; justify-content:center; background:var(--surface2); border-radius:12px; }
+  #last small { font-size:max(60%, 12px); } #recStatus { font-size:12px !important; }
+  @media not ((orientation:landscape) and (max-height:560px)) {
+    #infoClose { min-width:48px !important; }
+    .staffCard .strip { height:48px !important; }
+  }
+  @media (orientation:landscape) and (max-height:560px) {
+    body[data-screen="main"] header.top, header.top { gap:var(--s2) !important; }
+    header.top .metroCtl { margin:0; }
+    #staffMode, header.top .staffHead .badge { min-width:44px; font-size:12px !important; }
+    .actRow > button, .actRow > a { min-width:44px !important; }
+    .dock { padding-top:var(--s2) !important; }
+    .playerCard .seg { margin-top:var(--s2) !important; padding:0 !important; }
+    .playerCard .transport { gap:var(--s2) !important; }
+    body.has-player .rail { padding-top:112px !important; }
+    .staffCard .playerCard { top:var(--s1) !important; } /* 8 px under the top bar */
+    .actRow { row-gap:var(--s2) !important; } .actRow .seg { padding:0 !important; border:0; margin:0 !important; }
+    body[data-screen="main"] .fab, .fab { right:calc(var(--s4) + env(safe-area-inset-right)) !important; }
+    .playerCard .transport { margin-top:0 !important; } .dash .card { margin-bottom:0 !important; }
+  }
+  .metroPop .bpmStep { gap:var(--s2) !important; padding:0 !important; background:transparent; }
+  .metroPop .bpmStep button { background:var(--surface2); border-radius:12px; }
+  .metroPop .tap { min-width:48px !important; width:48px; padding:0 !important; }
+  @media (orientation:landscape) and (max-height:560px) { .metroPop .tap { min-width:44px !important; width:44px; } }
 </style>
 </head>
 <body>
@@ -562,18 +666,18 @@
 </div>
 
 <section class="card metroPop" id="metroCard" hidden aria-label="Metronome options">
-  <div class="popRow"><div class="step bpmStep"><button id="bpmDown" aria-label="Slower">−</button><input type="number" id="bpmIn" min="40" max="208" value="100" aria-label="Tempo in beats per minute"><button id="bpmUp" aria-label="Faster">+</button></div>
-    <button id="tapBtn" class="soft tap" aria-label="Tap the tempo">Tap</button><div class="beats" id="beatDots" aria-hidden="true"></div><button id="metroClose" class="soft small" aria-label="Close the metronome options">✕</button></div>
-  <div class="seg four" id="meterSeg" role="group" aria-label="Beats per bar">
+  <div class="popRow"><button id="metroPopGo" class="popGo" aria-pressed="false" aria-label="Start the metronome">▶</button><div class="step bpmStep"><button id="bpmDown" aria-label="Slower">−</button><input type="number" id="bpmIn" min="40" max="208" value="100" aria-label="Tempo in beats per minute"><button id="bpmUp" aria-label="Faster">+</button></div>
+    <button id="tapBtn" class="soft tap" aria-label="Tap the tempo">Tap</button><button id="metroClose" class="soft" aria-label="Close the metronome options">✕</button></div>
+  <div class="popRow"><div class="seg four" id="meterSeg" role="group" aria-label="Beats per bar">
     <button data-meter="2/4" aria-pressed="false">2/4</button><button data-meter="3/4" aria-pressed="false">3/4</button><button data-meter="4/4" aria-pressed="true">4/4</button><button data-meter="6/8" aria-pressed="false">6/8</button>
-  </div>
+  </div><label class="pill" title="Accent on beat 1"><input type="checkbox" id="accentChk" checked aria-label="Accent on beat 1"><span>Accent</span></label></div>
   <div class="clickRow" role="group" aria-label="Where and when the click plays">
     <label class="pill" title="Click on the phone"><input type="checkbox" id="clickSoundChk" checked aria-label="Click on the phone"><span>Phone</span></label>
     <label class="pill" title="Click on the keyboard"><input type="checkbox" id="clickMidiChk" checked aria-label="Click on the keyboard"><span>Keys</span></label>
     <label class="pill" title="The click starts with REC and stops with Stop"><input type="checkbox" id="clickRecChk" checked aria-label="Click while recording"><span>REC</span></label>
-    <label class="pill" title="One bar count-in before a recording"><input type="checkbox" id="countInChk" checked aria-label="Count-in: one bar before a recording"><span>Count-in</span></label>
-    <label class="pill" title="Accent on beat 1"><input type="checkbox" id="accentChk" checked aria-label="Accent on beat 1"><span>Accent</span></label>
+    <label class="pill" title="One bar count-in before a recording"><input type="checkbox" id="countInChk" checked aria-label="Count-in: one bar before a recording"><span class="lg">Count-in</span><span class="sh">Count</span></label>
   </div>
+  <div class="beats" id="beatDots" aria-hidden="true"></div>
   <div id="metroStatus" class="metroStatus" role="status">Clicks to: both</div>
 </section>
 </main>
@@ -679,11 +783,11 @@
     <div class="row"><span>Keyboard tempo setting</span><span id="bpm">no MIDI clock</span></div>
     <div class="row"><span>Style start / stop</span><span id="transport">–</span></div>
     <div class="hint">The keyboard sends its tempo setting as MIDI clock. The keyboard's own METRONOME button sends no MIDI message, so the page cannot show those beats. Use the page metronome: it clicks on the phone and on the keyboard drum kit. The click is in the sound recording when the mic hears it.</div>
-    <details class="more"><summary>MIDI log</summary><pre id="log"></pre></details>
+    <details class="more debug"><summary>Debug: MIDI log</summary><pre id="log"></pre></details>
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261222-1635</span></footer>
+<footer class="ver">Version <span id="ver">20261222-1707</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
@@ -1303,8 +1407,10 @@ function staffMaxPx() {
   if (!card.offsetParent) return 0;
   const other = card.offsetHeight - box.offsetHeight; // badge row, verdict, transport, strip, status line, padding
   const top = document.querySelector('header.top').offsetHeight;
-  if (shortLandscape()) return innerHeight - top - other - 4; // the transport sits in the right rail (absolute), not under the staff
-  return Math.max(110, innerHeight - top - other - $('dock').offsetHeight - DASH_MIN - 12);
+  if (shortLandscape()) return innerHeight - top - other - 8; // round 11: 8, so the drawing is never 4 px taller than its box (R4) // the transport sits in the right rail (absolute), not under the staff
+  const dock = $('dock'), dockH = dock.offsetHeight + (parseFloat(getComputedStyle(dock).marginBottom) || 0); // round 11: plus the REC bar under it
+  const pm = $('playerMore'), need = pm && !pm.hidden && pm.offsetParent ? pm.offsetHeight + (parseFloat(getComputedStyle(pm).marginBottom) || 0) + 12 : 0; // the review rows fit without an inner scroll
+  return Math.max(110, innerHeight - top - other - dockH - Math.max(DASH_MIN, need) - 12);
 }
 function drawRest(g, x, staff, gl, color) {
   const y4 = yOf(staff, 4), a = { fill: color, stroke: 'none' };
@@ -2408,6 +2514,8 @@ function updateMetroStatus() {
 function updateMetroUi() {
   $('bpmIn').value = metro.bpm;
   $('metroGo').classList.toggle('on', metro.on); $('metroGo').setAttribute('aria-pressed', String(metro.on));
+  $('metroPopGo').textContent = metro.on ? '■' : '▶'; $('metroPopGo').classList.toggle('on', metro.on); $('metroPopGo').setAttribute('aria-pressed', String(metro.on));
+  $('metroPopGo').setAttribute('aria-label', metro.on ? 'Stop the metronome' : 'Start the metronome');
   $('metroGo').setAttribute('aria-label', 'Metronome ' + (metro.on ? 'on, ' : 'off, ') + metro.bpm + ' BPM ' + metro.meter + '. Tap to ' + (metro.on ? 'stop' : 'start') + '. Hold for the options.');
   for (const b of document.querySelectorAll('#meterSeg button')) b.setAttribute('aria-pressed', String(b.dataset.meter === metro.meter));
   const n = METRO_METERS[metro.meter], dots = $('beatDots');
@@ -2416,14 +2524,11 @@ function updateMetroUi() {
   updateMetroStatus();
 }
 // The popover opens next to ♩: above it in portrait (clear of REC), under it in landscape (left of REC).
-function placeMetroCard() {
-  const card = $('metroCard'), g = $('metroCtl').getBoundingClientRect(), f = $('fab').getBoundingClientRect(), w = card.offsetWidth;
-  if (shortLandscape()) { card.style.top = Math.round(g.bottom + 4) + 'px'; card.style.bottom = 'auto'; card.style.left = Math.round(Math.max(8, Math.min(g.right - w, f.left - 8 - w))) + 'px'; }
-  else { card.style.top = 'auto'; card.style.bottom = Math.round(innerHeight - Math.min(g.top, f.top) + 6) + 'px'; card.style.left = Math.round(Math.max(8, Math.min(g.left, innerWidth - 8 - w))) + 'px'; }
-}
+function placeMetroCard() {} // round 11: the options open as a bottom sheet (CSS); it covers the control row and REC, never the staff, the strip or Clear
 function showMetroCard(open) { $('metroCard').hidden = !open; $('metroBtn').setAttribute('aria-expanded', String(open)); $('metroBtn').classList.toggle('on', open); if (open) placeMetroCard(); }
 $('metroBtn').onclick = e => { e.stopPropagation(); showMetroCard($('metroCard').hidden); };
 $('metroClose').onclick = () => showMetroCard(false);
+$('metroPopGo').onclick = () => { if (metro.on) metroStop(); else metroStart(false); };
 document.addEventListener('click', e => { if (!$('metroCard').hidden && !e.target.closest('#metroCard, #metroCtl')) showMetroCard(false); });
 // ♩: a tap starts or stops the click; a hold of 500 ms opens the options and does not start the click.
 const metroHold = { timer: 0, fired: false };
@@ -3004,7 +3109,7 @@ $('cmpPieceBtn').onclick = async () => {
 
 // ---------- Screens and the menu (hash routes, so Back works) ----------
 let route = parseRoute(location.hash);
-const TITLES = { main: 'Piano', sessions: 'Sessions', settings: 'Settings', log: 'Practice log', pieces: 'Pieces' };
+const TITLES = { main: 'Piano', sessions: 'Sessions', settings: 'Settings', log: 'Log', pieces: 'Pieces' };
 function closeMenu() { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); }
 function applyRoute() {
   const prev = route.screen;
