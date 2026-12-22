@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261222-1335">
+<meta name="piano-tools-version" content="20261222-1413">
 <title>Piano</title>
 <style>
   :root {
@@ -414,6 +414,48 @@
   @media (orientation:landscape) and (max-height:560px) {
     body.has-player:not(.recording):not(.metro-open) .dock { order:1; } /* review mode: the review actions first, the folded ♩ after them */
   }
+  /* ---- Round 9d (ux-retest-1335 N1-N7) ---- */
+  .toast { top:118px; white-space:normal; text-overflow:clip; line-height:1.3; } /* over the staff body, not the head row; long text wraps (N4) */
+  .crumbs a { display:inline-flex; align-items:center; min-height:44px; padding:0 8px; } /* N5 */
+  #renamePieceBtn { min-width:44px; } /* N6 */
+  #last small { font-size:max(60%, 11px); } /* N7: the octave digit is never under 11 px */
+  body.recording .playerCard { display:none; } /* no playback while a take records: the transport makes room */
+  header.top .metroFold { display:none; }
+  @media (orientation:landscape) and (max-height:560px) {
+    .toast { top:54px; }
+    .fab { font-size:12px; } /* N7 */
+    /* N1: the review actions in two rows: ✎ Share ⋯ ▤, then Rhythm / Timing / Evenness */
+    .actRow { flex-wrap:wrap; row-gap:4px; }
+    .actRow .seg { flex:1 1 100%; }
+    .dash #playerMore { padding:4px 0; border:0; background:transparent; }
+    body.recording .rail { padding-top:0 !important; }
+    /* The verdict takes the place of the strip under the staff (the seek bar is in the right column), so the rail needs no extra row */
+    body.has-player.has-view .staffCard .strip { display:none; }
+    body[data-screen="main"] #checkBox { position:static; width:auto; margin:2px 0 0; order:3; }
+    body.has-player.has-view .rail { padding-top:96px; }
+    /* N3: review mode: ♩ sits in the top bar; the dock (and its name field) folds away. ♩ opens the metronome rows in the rail. */
+    body.has-player:not(.recording) header.top .metroFold { display:block; min-width:52px; min-height:44px; height:44px; }
+    body.has-player:not(.recording):not(.metro-open) .dock { display:none; }
+    body.has-player.metro-open:not(.recording) .dash { display:none; }
+    body.has-player:not(.recording) .dock #recName { display:none; }
+    body.has-player.metro-open:not(.recording) .dock { gap:2px; padding-top:0; }
+    /* record mode: the four click pills in one row */
+    .dock .clickRow { flex-wrap:nowrap; }
+    .pill { flex:1 1 0; font-size:11px; gap:1px; padding:0 1px; letter-spacing:-.2px; }
+    .pill input { width:12px; height:12px; flex:none; }
+    .pill span { min-width:0; overflow:hidden; text-overflow:ellipsis; }
+    .metroRow { gap:3px; }
+    .metroRow .beatLight { width:12px; height:12px; }
+    .metroRow .metroGo { min-width:52px; padding:0 5px; }
+    .bpmStep button { min-width:36px; }
+    .bpmStep input { width:2.6em; }
+    .metroRow #metroBtn { padding:0 6px; min-width:40px; }
+    /* N2: the compare summary is one line, so ▶ Play-along keeps its place */
+    body.piece-open #cmpBox .verdict { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-size:13px; margin:0; }
+    body.piece-open #cmpBox { padding:4px 8px; }
+  }
+  body:not([data-screen="main"]) header.top .metroFold { display:none !important; } /* ♩ belongs to the main screen only */
+  header.top .metroFold { margin-left:4px; flex:none; }
 </style>
 </head>
 <body>
@@ -602,7 +644,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261222-1335</span></footer>
+<footer class="ver">Version <span id="ver">20261222-1413</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
@@ -2970,9 +3012,9 @@ $('checkDlg').onclick = e => { if (e.target === $('checkDlg')) $('checkDlg').clo
 $('clearBtn').onclick = () => { liveCols = []; liveEnd = null; updateLiveBtn(); logLines.length = 0; $('log').textContent = ''; $('last').textContent = ''; render(); };
 // Landscape: the badge, the note names, the last notes and Clear go into the top bar, so nothing lies over the staff (D3).
 function placeHead() {
-  const head = document.querySelector('.staffHead'), bar = document.querySelector('header.top');
-  if (shortLandscape()) { if (head.parentElement !== bar) bar.insertBefore(head, $('midiBtn')); }
-  else if (head.parentElement !== $('staffCard')) $('staffCard').prepend(head);
+  const head = document.querySelector('.staffHead'), bar = document.querySelector('header.top'), fold = $('metroFold');
+  if (shortLandscape()) { if (head.parentElement !== bar) bar.insertBefore(head, $('midiBtn')); if (fold.parentElement !== bar) bar.insertBefore(fold, $('midiBtn')); }
+  else { if (head.parentElement !== $('staffCard')) $('staffCard').prepend(head); if (fold.parentElement !== $('dock')) $('dock').prepend(fold); }
 }
 placeHead();
 window.addEventListener('resize', () => { placeHead(); strip.key = null; render(); if (route.screen === 'pieces' && pz.piece) drawPiece(); });
