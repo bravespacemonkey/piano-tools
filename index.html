@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261222-1151">
+<meta name="piano-tools-version" content="20261222-1203">
 <title>Piano</title>
 <style>
   :root {
@@ -320,6 +320,29 @@
     body.piece-open .pieceTools .step { margin-right:0; }
     body.piece-open .pieceTools button { flex:1 1 auto; }
   }
+  /* Round 9b */
+  button.badge { min-height:0; border:0; cursor:pointer; }
+  .actRow { display:flex; gap:4px; align-items:center; }
+  .actRow > button { flex:none; min-width:40px; padding:0 10px; }
+  .actRow .seg { flex:1 1 auto; min-width:0; margin:0; padding:2px; }
+  .actRow .seg button { min-height:40px; font-size:13px; padding:0 2px; }
+  #playerMore .nameRow { margin-top:4px; }
+  #playerMore .nameRow h3 { font-size:14px; color:var(--muted); }
+  #recStatus { margin:4px 4px 0; min-height:0; font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #recStatus:empty { display:none; }
+  #checkBox .act { margin-top:4px; min-height:36px; font-size:13px; }
+  #pieceView > .nameRow #cmpBtn { flex:none; }
+  @media not ((orientation:landscape) and (max-height:560px)) {
+    body.has-player[data-screen="main"] #recStatus:not(.bad) { display:none; }
+    body.has-player[data-screen="main"] .staffCard .strip { height:24px; }
+    body[data-screen="main"] #checkBox { max-height:38px; }
+  }
+  @media (orientation:landscape) and (max-height:560px) {
+    body[data-screen="pieces"]:not(.piece-open) { height:100vh; height:100dvh; overflow:hidden; display:flex; flex-direction:column; }
+    body[data-screen="pieces"]:not(.piece-open) header.top { flex:none; }
+    body[data-screen="pieces"]:not(.piece-open) #scrPieces { flex:1 1 auto; min-height:0; display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+    body[data-screen="pieces"]:not(.piece-open) #scrPieces > .card { margin:0; min-height:0; overflow-y:auto; overscroll-behavior:contain; }
+  }
 </style>
 </head>
 <body>
@@ -340,7 +363,7 @@
 
 <main id="scrMain" data-screen="main">
 <section class="card staffCard" id="staffCard">
-  <div class="staffHead"><span id="staffMode" class="badge">Live</span><button id="namesBtn" class="soft small aa" aria-label="Note names">Aa</button><div id="last" aria-live="polite"></div></div>
+  <div class="staffHead"><button id="staffMode" class="badge" type="button" aria-label="Staff mode. Tap for the colour key.">Live</button><button id="namesBtn" class="soft small aa" aria-label="Note names">Aa</button><div id="last" aria-live="polite"></div></div>
   <div id="checkBox" class="checkBox" hidden></div>
   <div id="staffBox"><svg id="staff" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grand staff with the notes"></svg></div>
   <div id="playerCard" class="playerCard" hidden>
@@ -363,12 +386,13 @@
 <div id="rail" class="rail">
 <div id="dash" class="dash">
 <section class="card" id="playerMore" hidden>
-  <div class="nameRow"><h3 id="playTitle"></h3><button id="renameBtn" class="soft small" aria-label="Rename this session">✎</button><button id="shareBtn" class="small">Share</button><button id="moreBtn" class="soft small" aria-label="More actions for this session">⋯</button><a id="allSessBtn" class="btnLike soft small" href="#/sessions/all" aria-label="All sessions">▤</a></div>
+  <div class="actRow"><button id="renameBtn" class="soft small" aria-label="Rename this session">✎</button><button id="shareBtn" class="small">Share</button><button id="moreBtn" class="soft small" aria-label="More actions for this session">⋯</button>
+    <div class="seg" id="viewSeg" role="group" aria-label="Session view">
+      <button data-view="rhythm" aria-pressed="false">Rhythm</button><button data-view="timing" aria-pressed="false" aria-label="Timing check">Timing</button><button data-view="even" aria-pressed="false">Evenness</button>
+    </div></div>
+  <div class="nameRow"><h3 id="playTitle"></h3><a id="allSessBtn" class="btnLike soft small" href="#/sessions/all" aria-label="All sessions">▤</a></div>
   <div class="hint" id="playInfo"></div>
   <div class="rhyRow"><div id="rhythmInfo" class="hint"></div><button id="rhythmBtn" class="soft small" aria-label="Adjust tempo and meter">Rhythm…</button></div>
-  <div class="seg two" id="viewSeg" role="group" aria-label="Session view">
-    <button data-view="timing" aria-pressed="false">Timing check</button><button data-view="even" aria-pressed="false">Evenness</button>
-  </div>
   <div class="hint" id="routeHint">With the cable in, the sound plays on the keyboard. Unplug the cable to hear it on the phone.</div>
   <div id="playStatus" class="status muted"></div>
   <details class="more"><summary>Save, compare, delete</summary>
@@ -454,7 +478,8 @@
   </section>
   <section class="card" id="pieceView" hidden>
     <div class="nameRow"><h3 id="pieceTitle"></h3>
-      <button id="renamePieceBtn" class="soft small" aria-label="Rename this piece">✎ Rename</button>
+      <button id="cmpBtn" class="soft small">Compare…</button>
+      <button id="renamePieceBtn" class="soft small" aria-label="Rename this piece">✎</button>
       <button id="delPieceBtn" class="danger small" aria-label="Delete this piece">Delete</button></div>
     <div class="hint" id="pieceInfo"></div>
     <div id="pieceWarn"></div>
@@ -464,7 +489,6 @@
     <div class="pieceTools">
       <div class="step" aria-label="Start bar"><span class="cap">From bar</span><button id="barDown" aria-label="Start one bar earlier">−</button><span id="fromBar">1</span><button id="barUp" aria-label="Start one bar later">+</button></div>
       <button id="followBtn" class="full" aria-pressed="false">▶ Play-along</button>
-      <button id="cmpBtn" class="soft">Compare a session…</button>
     </div>
     <div class="hint" id="followHint">Play-along: connect the keyboard, press Play-along and play. The cursor follows you. Tap the red button to record this take too.</div>
   </section>
@@ -494,6 +518,8 @@
     <div class="seg" id="themeSeg" role="group" aria-label="Theme">
       <button data-theme="auto" aria-pressed="true">◐ Auto</button><button data-theme="dark" aria-pressed="false">☾ Dark</button><button data-theme="light" aria-pressed="false">☀ Light</button>
     </div>
+    <div class="lbl">Colour key of the staff</div>
+    <div class="legend" id="legendSettings"><span class="rh">● Right hand</span> <span class="lh">● Left hand</span> <span>▬ held · ▭ pedal</span></div>
     <div class="lbl">Note names</div>
     <div class="seg two" id="namesSeg" role="group" aria-label="Note names">
       <button data-names="solfege" aria-pressed="true">Do Re Mi</button><button data-names="letter" aria-pressed="false">C D E</button>
@@ -528,7 +554,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261222-1151</span></footer>
+<footer class="ver">Version <span id="ver">20261222-1203</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
@@ -2254,6 +2280,10 @@ function showChecks() {
   if (player.marks) player.marks.timing = player.view === 'timing';
   box.hidden = !player.view;
   if (!player.view || !player.s) return;
+  if (player.view === 'rhythm') { // the marks on the staff come from analyzeRhythm; this view names the tempo and meter behind them
+    box.innerHTML = '<div class="verdict">' + escH($('rhythmInfo').textContent || 'No rhythm marks for this session.') + '</div><button class="soft small act" data-act="rhythm">Change tempo and meter…</button>';
+    return;
+  }
   if (!window.Analysis || !player.rhythm) { box.textContent = 'analysis.js did not load.'; return; }
   let html = '';
   try {
@@ -2274,6 +2304,8 @@ function showChecks() {
   } catch (err) { html = 'The check failed: ' + err.message; }
   box.innerHTML = html;
 }
+$('checkBox').onclick = e => { if (e.target.closest('[data-act="rhythm"]')) $('rhythmBtn').click(); };
+$('staffMode').onclick = () => say($('recStatus'), null, 'Colours: blue = right hand, orange = left hand. ▬ = held note, ▭ = pedal.');
 for (const b of document.querySelectorAll('#viewSeg button')) b.onclick = () => { player.view = player.view === b.dataset.view ? null : b.dataset.view; showChecks(); render(); };
 
 // ---------- MusicXML (musicxml.js) ----------
