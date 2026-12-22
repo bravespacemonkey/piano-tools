@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261222-1814">
+<meta name="piano-tools-version" content="20261222-1823">
 <title>Piano</title>
 <style>
   :root {
@@ -641,7 +641,7 @@
   .strip, .staffCard .strip { margin-top:var(--s1); } .card h2 { margin:var(--s1) var(--s1) var(--s2); }
   .sess .open { padding:var(--s2); } #importLbl { padding:0 var(--s3); } .lbl { margin:var(--s3) var(--s1) var(--s2); }
   .legend { margin:var(--s2) var(--s1) 0; gap:var(--s1) var(--s4); } select { padding:0 var(--s3); }
-  .hint { margin:var(--s2) var(--s1); } .row { padding:var(--s2) var(--s1); gap:var(--s3); }
+  .hint { margin:var(--s1); } .row { padding:var(--s2) var(--s1); gap:var(--s3); }
   @media not ((orientation:landscape) and (max-height:560px)) {
     #checkBox { margin-top:var(--s2) !important; } /* P5 */
     #staffMode { font-size:14px; } #fabTime { font-size:14px; }
@@ -671,7 +671,7 @@
   #rhyBpm, #bpmIn, input[type=number] { padding:0 !important; } .check { gap:var(--s3) !important; } .check input { margin:var(--s1) !important; }
   .dlgBtns { margin-top:var(--s4) !important; } .menu a { padding:0 var(--s4) !important; }
   .crumbs { padding:var(--s1) var(--s1) var(--s3) !important; } .frow { padding:var(--s2) var(--s3) !important; }
-  #scrLog .card div, .logStats > div { padding:var(--s2) !important; } #logDays { padding-bottom:var(--s4) !important; gap:var(--s1) !important; }
+  .logStats > div { padding:var(--s2) var(--s1) !important; } #logDays { padding-bottom:var(--s4) !important; gap:var(--s1) !important; }
   #pieceView { padding:var(--s2) var(--s3) !important; } .pieceLegend { margin-top:var(--s2) !important; gap:var(--s2) var(--s3) !important; }
   @media (orientation:landscape) and (max-height:560px) {
     body[data-screen="main"] header.top { padding:0 0 var(--s1) !important; }
@@ -855,7 +855,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261222-1814</span></footer>
+<footer class="ver">Version <span id="ver">20261222-1823</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
