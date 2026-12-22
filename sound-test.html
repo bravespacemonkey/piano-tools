@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="piano-tools-version" content="20261222-1440">
+<title>Sound test</title>
+<style>
+  :root { --bg:#f6f7fb; --surface:#fff; --fg:#0f172a; --muted:#5b6478; --line:#dbe1ea; --accent:#2563eb; --ok:#15803d; --bad:#b91c1c; }
+  @media (prefers-color-scheme: dark) { :root { --bg:#0b0f17; --surface:#141a25; --fg:#e7ecf3; --muted:#9aa5b8; --line:#2a3445; --accent:#6ea8ff; --ok:#4ade80; --bad:#f87171; } }
+  * { box-sizing:border-box; }
+  [hidden] { display:none !important; }
+  body { font:16px/1.4 system-ui, Roboto, sans-serif; margin:0 auto; padding:8px 10px calc(16px + env(safe-area-inset-bottom)); max-width:560px; background:var(--bg); color:var(--fg); }
+  h1 { font-size:20px; margin:4px 2px 6px; }
+  .small { font-size:13px; color:var(--muted); }
+  .card { background:var(--surface); border:1px solid var(--line); border-radius:14px; padding:10px; margin-bottom:10px; }
+  .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
+  button { font:inherit; border-radius:12px; border:1px solid var(--line); background:var(--surface); color:var(--fg); min-height:44px; padding:0 14px; font-weight:600; }
+  button.sel { background:var(--accent); color:#fff; border-color:var(--accent); }
+  .test { display:grid; grid-template-columns:1fr auto auto; gap:6px; align-items:center; margin:8px 0; }
+  .test .go { min-height:56px; text-align:left; padding:6px 12px; }
+  .test .go b { display:block; font-size:16px; }
+  .test .go span { font-size:12px; font-weight:400; color:var(--muted); }
+  .test .go.playing { outline:3px solid var(--accent); }
+  .yn { min-width:56px; }
+  .yn.y.sel { background:var(--ok); border-color:var(--ok); }
+  .yn.n.sel { background:var(--bad); border-color:var(--bad); }
+  .info { grid-column:1 / -1; font-size:12px; color:var(--muted); margin:-2px 4px 0; white-space:pre-wrap; }
+  .notes { grid-column:1 / -1; display:flex; flex-wrap:wrap; gap:4px; }
+  .notes button { min-height:36px; padding:0 8px; font-size:13px; font-weight:500; }
+  .notes button.now { outline:3px solid var(--accent); }
+  #code { width:100%; font:14px/1.3 ui-monospace, monospace; padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--bg); color:var(--fg); }
+  .warn { color:var(--bad); font-weight:600; }
+  .good { color:var(--ok); font-weight:600; }
+</style>
+</head>
+<body>
+<h1>Sound test</h1>
+<div class="card">
+  <div class="row"><b>Cable:</b>
+    <button id="cableIn" class="sel">Cable in</button>
+    <button id="cableOut">Cable out</button>
+  </div>
+  <div class="row" style="margin-top:8px">
+    <button id="midiBtn">Connect keyboard</button>
+    <span id="midiStatus" class="small">Keyboard not connected. The MIDI tests connect it.</span>
+  </div>
+  <div id="verLine" class="small" style="margin-top:6px">Checking the piano page version ...</div>
+</div>
+
+<div class="card">
+  <div class="small">Tap a test. It plays 4 clicks. Then tap <b>Yes</b> or <b>No</b>. Listen to the phone and to the keyboard.</div>
+  <div id="tests"></div>
+</div>
+
+<div class="card">
+  <div class="row" style="justify-content:space-between"><b>Result code</b>
+    <span class="row"><button id="copyBtn">Copy</button><button id="shareBtn">Share</button><button id="clearBtn">Clear</button></span></div>
+  <textarea id="code" rows="4" readonly></textarea>
+  <div class="small">Send this code back. <span class="small">Page version <span id="ver"></span>.</span></div>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const VER = document.querySelector('meta[name="piano-tools-version"]').content;
+$('ver').textContent = VER;
+const BEAT_MS = 500; // 120 BPM, 4 clicks
+
+// ---------- Saved answers: { in: {1:'Y',...}, out: {...}, notesIn: [...], notesOut: [...] } ----------
+const KEY = 'piano-sound-test';
+const S = (() => { try { return JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) { return {}; } })();
+S.in = S.in || {}; S.out = S.out || {}; S.notes = S.notes || { in: [], out: [] };
+let cable = S.cable || 'in';
+let env = { ac: '', midi: '', kver: '', order: S.order || '' };
+function save() { S.cable = cable; S.order = env.order; localStorage.setItem(KEY, JSON.stringify(S)); updateCode(); }
+
+// ---------- Audio ----------
+let ctx = null;
+function getCtx() {
+  if (!ctx) ctx = new (window.AudioContext || window.webkitAudioContext)();
+  ctx.resume();
+  return ctx;
+}
+function ctxInfo() {
+  if (!ctx) return 'no AudioContext';
+  const f = v => v == null ? '?' : Math.round(v * 1000) + 'ms';
+  const sink = ('sinkId' in ctx) ? (typeof ctx.sinkId === 'string' ? (ctx.sinkId || 'default') : 'none') : 'n/a';
+  return `state ${ctx.state}, sampleRate ${ctx.sampleRate}, baseLatency ${f(ctx.baseLatency)}, outputLatency ${f(ctx.outputLatency)}, sink ${sink}`;
+}
+function acCode() {
+  if (!ctx) return '';
+  const r = v => v == null ? '?' : Math.round(v * 1000);
+  return `${ctx.state[0]}${ctx.sampleRate}/${r(ctx.baseLatency)}/${r(ctx.outputLatency)}`;
+}
+// The same click as index.html 20261222-1203: square, 2000 Hz on beat 1, 1500 Hz on others, peak 0.9 / 0.7, 70 ms.
+function webClick(c, when, first, dest) {
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = 'square'; o.frequency.value = first ? 2000 : 1500;
+  const peak = first ? 0.9 : 0.7;
+  g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(peak, when + 0.001);
+  g.gain.setValueAtTime(peak, when + 0.021); g.gain.exponentialRampToValueAtTime(0.001, when + 0.06);
+  o.connect(g); g.connect(dest); o.start(when); o.stop(when + 0.07);
+}
+function webClicks(dest) {
+  const c = getCtx(), t0 = c.currentTime + 0.1;
+  for (let i = 0; i < 4; i++) webClick(c, t0 + i * BEAT_MS / 1000, i === 0, dest || c.destination);
+}
+let streamAudio = null;
+function streamClicks() {
+  const c = getCtx(), dest = c.createMediaStreamDestination();
+  if (streamAudio) { streamAudio.pause(); streamAudio.srcObject = null; }
+  streamAudio = new Audio(); streamAudio.srcObject = dest.stream;
+  const p = streamAudio.play(); if (p && p.catch) p.catch(e => note(2, 'play() failed: ' + e.message));
+  webClicks(dest);
+  setTimeout(() => { if (streamAudio) streamAudio.pause(); }, 4 * BEAT_MS + 600);
+}
+// A WAV made once at load: 44.1 kHz 16-bit mono, 4 clicks 500 ms apart, the same shape as the Web Audio click.
+const WAV_URL = (() => {
+  const sr = 44100, len = Math.round(sr * 2.2), pcm = new Int16Array(len);
+  for (let k = 0; k < 4; k++) {
+    const start = Math.round(sr * (0.1 + k * BEAT_MS / 1000)), hz = k === 0 ? 2000 : 1500, peak = k === 0 ? 0.9 : 0.7;
+    for (let i = 0; i < sr * 0.07; i++) {
+      const t = i / sr;
+      const env = t < 0.001 ? t / 0.001 * peak : t < 0.021 ? peak : peak * Math.pow(0.001 / peak, Math.min(1, (t - 0.021) / 0.039));
+      const sq = (Math.floor(t * hz * 2) % 2) ? -1 : 1;
+      pcm[start + i] = Math.round(sq * env * 32767);
+    }
+  }
+  const buf = new ArrayBuffer(44 + len * 2), v = new DataView(buf);
+  const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + len * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true);
+  v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+  v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, len * 2, true);
+  new Int16Array(buf, 44).set(pcm);
+  let bin = ''; const u8 = new Uint8Array(buf);
+  for (let i = 0; i < u8.length; i += 0x8000) bin += String.fromCharCode.apply(null, u8.subarray(i, i + 0x8000));
+  return 'data:audio/wav;base64,' + btoa(bin);
+})();
+let wavAudio = null;
+function wavClicks() {
+  if (wavAudio) wavAudio.pause();
+  wavAudio = new Audio(WAV_URL);
+  const p = wavAudio.play(); if (p && p.catch) p.catch(e => note(3, 'play() failed: ' + e.message));
+}
+
+// ---------- MIDI ----------
+let midiOut = null, midiAccess = null;
+async function connectMidi() {
+  if (midiOut) return midiOut;
+  if (!navigator.requestMIDIAccess) { $('midiStatus').textContent = 'This browser has no Web MIDI.'; env.midi = 'nomidi'; updateCode(); return null; }
+  try {
+    midiAccess = await navigator.requestMIDIAccess({ sysex: false });
+    const ins = [...midiAccess.inputs.values()], outs = [...midiAccess.outputs.values()];
+    midiOut = outs.find(o => ins.some(i => i.name && i.name === o.name)) || outs[0] || null;
+    $('midiStatus').textContent = midiOut ? 'Keyboard out: ' + (midiOut.name || 'unnamed') + ' (' + outs.length + ' outputs)' : 'MIDI permission OK, but no MIDI output. Check the cable.';
+    $('midiBtn').classList.toggle('sel', !!midiOut);
+    env.midi = midiOut ? 'out' + outs.length : 'noout';
+  } catch (e) { $('midiStatus').textContent = 'MIDI permission failed: ' + e.message; env.midi = 'denied'; }
+  updateCode();
+  return midiOut;
+}
+const send = (m, t) => { try { midiOut.send(m, t); } catch (e) { note(0, 'send failed: ' + e.message); } };
+// hits: [[status, note, vel, offMs]] played one per beat.
+function midiHits(hits, onHit) {
+  const t0 = performance.now() + 100;
+  hits.forEach(([st, n, vel, off], i) => {
+    const t = t0 + i * BEAT_MS;
+    send([st, n, vel], t); send([st, n, 0], t + off); // note-on with velocity 0 is note-off (MIDI Reference p. 2: Note OFF x)
+    if (onHit) setTimeout(() => onHit(i), t - performance.now());
+  });
+}
+const CH10_NOTES = [[21, 'Metronome Click'], [22, 'Metronome Bell'], [37, 'Side Stick'], [42, 'Hi-Hat Closed'], [75, 'Claves'], [76, 'Wood Block H'], [77, 'Wood Block L']];
+
+// ---------- The tests ----------
+const TESTS = [
+  { id: 1, name: 'Phone click (Web Audio)', sub: 'The click of the piano page.', run: () => { webClicks(); } },
+  { id: 2, name: 'Web Audio into an audio player', sub: 'Web Audio click through a MediaStream into an <audio> element.', run: () => streamClicks() },
+  { id: 3, name: 'Recorded click (audio file)', sub: 'A WAV file in an <audio> element, like "Recording" playback.', run: () => wavClicks() },
+  { id: 5, name: 'Keyboard drums, no kit select', sub: 'Channel 10, note 76 x4, no bank or program message. Do this before test 4.', midi: true,
+    run: () => { send([0xB9, 7, 127]); midiHits([0, 1, 2, 3].map(i => [0x99, 76, i ? 110 : 127, 80])); } },
+  { id: 4, name: 'Keyboard drums, Standard Kit 1', sub: 'Channel 10, bank 127/0 + program 0, then notes 21 22 37 42 75 76 77. Tap each sound you hear.', midi: true, notes: true,
+    run: (row) => {
+      send([0xB9, 0, 127]); send([0xB9, 32, 0]); send([0xC9, 0]); send([0xB9, 7, 127]);
+      midiHits(CH10_NOTES.map(([n]) => [0x99, n, 127, 80]), i => {
+        row.querySelectorAll('.notes button').forEach((b, k) => b.classList.toggle('now', k === i));
+      });
+      setTimeout(() => row.querySelectorAll('.notes button').forEach(b => b.classList.remove('now')), CH10_NOTES.length * BEAT_MS + 300);
+      return CH10_NOTES.length;
+    } },
+  { id: 6, name: 'Keyboard voice, channel 1', sub: 'Channel 1, current voice, high note 96 x4 (like "Keyboard" playback).', midi: true,
+    run: () => { midiHits([0, 1, 2, 3].map(i => [0x90, 96, i ? 110 : 127, 120])); } },
+  { id: 7, name: 'Keyboard woodblock, channel 16', sub: 'Channel 16, bank 0/0 + program 115 (GM Woodblock), note 72 x4.', midi: true,
+    run: () => { send([0xBF, 0, 0]); send([0xBF, 32, 0]); send([0xCF, 115]); send([0xBF, 7, 127]); midiHits([0, 1, 2, 3].map(i => [0x9F, 72, i ? 110 : 127, 120])); } },
+];
+function note(id, text) { const el = document.querySelector(`.test[data-id="${id}"] .info`); if (el) el.textContent = text; }
+function build() {
+  const host = $('tests');
+  for (const t of TESTS) {
+    const row = document.createElement('div');
+    row.className = 'test'; row.dataset.id = t.id;
+    row.innerHTML = `<button class="go"><b>${t.id}. ${t.name}</b><span></span></button>
+      <button class="yn y">Yes</button><button class="yn n">No</button>
+      ${t.notes ? '<div class="notes">' + CH10_NOTES.map(([n, nm]) => `<button data-n="${n}">${n} ${nm}</button>`).join('') + '</div>' : ''}
+      <div class="info"></div>`;
+    row.querySelector('.go span').textContent = t.sub;
+    row.querySelector('.go').onclick = async () => {
+      const go = row.querySelector('.go');
+      if (t.id === 1 || t.id === 2) getCtx(); // create and resume inside the tap
+      if (t.midi && !(await connectMidi())) { note(t.id, 'No keyboard MIDI output. Connect the cable and tap again.'); return; }
+      if (t.midi) { if (!env.order.includes(String(t.id))) env.order += t.id; save(); }
+      go.classList.add('playing');
+      const n = t.run(row) || 4;
+      setTimeout(() => {
+        go.classList.remove('playing');
+        if (t.id === 1 || t.id === 2) { note(t.id, ctxInfo()); env.ac = acCode(); updateCode(); }
+      }, n * BEAT_MS + 300);
+    };
+    row.querySelector('.yn.y').onclick = () => answer(t.id, 'Y');
+    row.querySelector('.yn.n').onclick = () => answer(t.id, 'N');
+    row.querySelectorAll('.notes button').forEach(b => b.onclick = () => {
+      const list = S.notes[cable], n = +b.dataset.n, k = list.indexOf(n);
+      if (k < 0) list.push(n); else list.splice(k, 1);
+      list.sort((a, b) => a - b);
+      if (list.length) S[cable][4] = 'Y';
+      save(); paint();
+    });
+    host.appendChild(row);
+  }
+}
+function answer(id, v) {
+  S[cable][id] = S[cable][id] === v ? undefined : v;
+  if (id === 4 && v === 'N') S.notes[cable] = [];
+  save(); paint();
+}
+function paint() {
+  $('cableIn').classList.toggle('sel', cable === 'in'); $('cableOut').classList.toggle('sel', cable === 'out');
+  for (const row of document.querySelectorAll('.test')) {
+    const id = +row.dataset.id, a = S[cable][id];
+    row.querySelector('.yn.y').classList.toggle('sel', a === 'Y');
+    row.querySelector('.yn.n').classList.toggle('sel', a === 'N');
+    row.querySelectorAll('.notes button').forEach(b => b.classList.toggle('sel', S.notes[cable].includes(+b.dataset.n)));
+  }
+}
+function part(c) {
+  const ids = [1, 2, 3, 4, 5, 6, 7].filter(i => S[c][i]);
+  if (!ids.length) return '';
+  return c.toUpperCase() + ':' + ids.map(i => i + S[c][i] + (i === 4 && S.notes[c].length ? '(' + S.notes[c].join(',') + ')' : '')).join(' ');
+}
+function updateCode() {
+  $('code').value = ['ST' + VER.slice(4), part('in'), part('out'), env.kver && 'K' + env.kver, env.ac && 'AC' + env.ac, env.midi && 'M' + env.midi, env.order && 'O' + env.order]
+    .filter(Boolean).join(' ');
+}
+$('cableIn').onclick = () => { cable = 'in'; save(); paint(); };
+$('cableOut').onclick = () => { cable = 'out'; save(); paint(); };
+$('midiBtn').onclick = connectMidi;
+$('copyBtn').onclick = async () => {
+  try { await navigator.clipboard.writeText($('code').value); $('copyBtn').textContent = 'Copied'; }
+  catch (_) { $('code').select(); document.execCommand('copy'); $('copyBtn').textContent = 'Copied'; }
+  setTimeout(() => { $('copyBtn').textContent = 'Copy'; }, 1500);
+};
+$('shareBtn').onclick = () => { if (navigator.share) navigator.share({ text: $('code').value }).catch(() => {}); else $('copyBtn').click(); };
+$('clearBtn').onclick = () => { S.in = {}; S.out = {}; S.notes = { in: [], out: [] }; env.order = ''; save(); paint(); };
+
+// ---------- Piano page version: the copy in the phone's cache and the newest copy on the site ----------
+async function pageVersion(cacheMode) {
+  const r = await fetch('index.html', { cache: cacheMode, mode: 'same-origin' });
+  const m = (await r.text()).match(/<meta name="piano-tools-version" content="([^"]*)"/);
+  return m ? m[1] : 'none';
+}
+(async () => {
+  let cached = '?', newest = '?';
+  try { cached = await pageVersion('only-if-cached'); } catch (_) { try { cached = await pageVersion('force-cache'); } catch (_) {} }
+  try { newest = await pageVersion('no-store'); } catch (_) {}
+  const line = $('verLine');
+  if (newest === '?') { line.textContent = `Piano page in this phone's cache: ${cached}. The newest version could not be read.`; }
+  else if (cached === newest) { line.innerHTML = `Piano page in this phone's cache: <b>${cached}</b>. <span class="good">This is the newest version.</span>`; }
+  else { line.innerHTML = `Piano page in this phone's cache: <b>${cached}</b>. <span class="warn">This is not the newest version (${newest}). Reload the piano page.</span>`; }
+  env.kver = cached === newest ? cached.slice(4) : cached.slice(4) + '>' + newest.slice(4);
+  updateCode();
+})();
+
+build(); paint(); updateCode();
+</script>
+</body>
+</html>
