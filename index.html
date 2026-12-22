@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261222-1203">
+<meta name="piano-tools-version" content="20261222-1249">
 <title>Piano</title>
 <style>
   :root {
@@ -290,7 +290,7 @@
     body[data-screen="main"] .staffHead > * { pointer-events:auto; }
     body[data-screen="main"] .staffHead .badge { font-size:10px; padding:2px 7px; }
     body[data-screen="main"] .staffHead .aa { min-height:32px; height:32px; font-size:12px; }
-    body[data-screen="main"] #last { font-size:16px; margin-left:8px; }
+    body[data-screen="main"] #last { font-size:16px; margin-left:8px; flex:none; width:10em; } /* fixed box: a chord changes only the text */
     body[data-screen="main"] #checkBox { max-height:36px; font-size:12px; padding:2px 6px; margin:0 0 2px 180px; }
     body[data-screen="main"] #recStatus { position:absolute; z-index:3; left:14px; bottom:34px; max-width:60%; margin:0; padding:1px 6px; border-radius:6px; background:color-mix(in srgb, var(--bg) 80%, transparent); font-size:11px; }
     .dash { flex:none; overflow:visible; }
@@ -320,6 +320,8 @@
     body.piece-open .pieceTools .step { margin-right:0; }
     body.piece-open .pieceTools button { flex:1 1 auto; }
   }
+  /* The last-note names stay on one line, so a chord never makes the staff head taller. */
+  #last { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1 1 0; margin-left:8px; text-align:left; }
   /* Round 9b */
   button.badge { min-height:0; border:0; cursor:pointer; }
   .actRow { display:flex; gap:4px; align-items:center; }
@@ -554,7 +556,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261222-1203</span></footer>
+<footer class="ver">Version <span id="ver">20261222-1249</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
@@ -1119,10 +1121,14 @@ function drawClefs(svg) {
   el('circle', { cx: 37, cy: 205, r: 1.9 }, dots);
   el('circle', { cx: 37, cy: 215, r: 1.9 }, dots);
 }
-function drawLabel(parent, x, y, n, maxW) {
-  const t = el('text', { x, y, 'text-anchor': 'middle', 'font-size': 9.5, 'font-weight': 600, fill: colorOf(n) }, parent);
+// The page staff frame holds the grand staff and 3 label lines. A chord's names stack in up to 3 lines, then in side-by-side columns.
+// staffK < 1 zooms the drawing out inside the frame when ledger notes need more room (see drawStaff).
+const LABEL_ROWS = 3;
+let staffK = 1;
+function drawLabel(parent, x, y, n, maxW, f = 1) { // f: size factor in staff units, so the labels keep their size when the staff zooms out
+  const t = el('text', { x, y, 'class': 'lab', 'text-anchor': 'middle', 'font-size': +(9.5 * f).toFixed(2), 'font-weight': 600, fill: colorOf(n) }, parent);
   t.append(pitchName(n.midi, opts.names));
-  const o = el('tspan', { 'font-size': 6.5 }, t);
+  const o = el('tspan', { 'font-size': +(6.5 * f).toFixed(2) }, t);
   o.textContent = octaveOf(n.midi);
   const est = pitchName(n.midi, opts.names).length * 5.4 + 4;
   if (est > maxW) { t.setAttribute('textLength', maxW); t.setAttribute('lengthAdjust', 'spacingAndGlyphs'); }
@@ -1159,7 +1165,7 @@ function drawRest(g, x, staff, gl, color) {
 function drawStaff(cols, now, cursor, target, marks, again) {
   const svg = target ? target.svg : $('staff');
   const sc = target ? 1.15 : staffSc;
-  const width = target ? target.width : Math.round(($('staffBox').clientWidth || 380) / sc);
+  const width = target ? target.width : Math.round(($('staffBox').clientWidth || 380) / sc / staffK);
   if (marks) { // rests and tied heads get their own columns, so the layout gives them space (D2)
     const t0 = cols.length ? cols[0].t0 - 1 : Infinity, times = [];
     for (const r of marks.rests) for (const v of valueTimes(r, marks.qMs)) if (v.t >= t0 && v.t <= now) times.push(v.t);
@@ -1172,18 +1178,35 @@ function drawStaff(cols, now, cursor, target, marks, again) {
   const sx = shown.map((c, j) => L.xs[L.first + j] + L.offset);
   const ys = shown.flatMap(c => c.notes.map(n => yOf(n.staff, n.pos)));
   // Labels: skip a column's names when they would touch the names before them.
-  const labW = c => c.notes.length ? Math.max(...c.notes.map(n => pitchName(n.midi, opts.names).length * 5.4 + 5)) : 0;
+  // On the page staff a chord's names fill at most LABEL_ROWS lines; more notes go into side-by-side label columns.
+  const rowsMax = target ? Infinity : LABEL_ROWS;
+  const f = target ? 1 : 1 / staffK; // label size factor: labels keep their px size while the drawing zooms out
+  const nameW = c => Math.max(...c.notes.map(n => pitchName(n.midi, opts.names).length * 5.4 + 5)) * f;
+  const labCols = c => Math.ceil(c.notes.length / rowsMax);
+  const labW = c => c.notes.length ? nameW(c) * labCols(c) : 0;
   const plan = labelPlan(shown.map((c, j) => ({ x: sx[j], w: labW(c) }))).map((ok, j) => ok && shown[j].notes.length > 0);
-  const maxLines = Math.max(1, ...shown.filter((c, j) => plan[j]).map(c => c.notes.length));
-  const top = Math.min(yOf('treble', 8) - (marks ? 40 : 34), ...ys.map(y => y - (marks ? 26 : 10)));
-  const labelTop = Math.max(yOf('bass', 0) + 24, ...ys.map(y => y + (marks ? 26 : 14)));
-  const height = labelTop - top + LABEL_LINE * maxLines + 6;
-  if (!target && !again) { // fit the view: redraw once at the new scale
-    const want = staffScale(height, staffMaxPx());
-    if (Math.abs(want - staffSc) > 0.01) { staffSc = want; return drawStaff(cols, now, cursor, target, marks, true); }
+  const maxLines = Math.max(1, ...shown.filter((c, j) => plan[j]).map(c => Math.min(rowsMax, c.notes.length)));
+  let top = Math.min(yOf('treble', 8) - (marks ? 40 : 34), ...ys.map(y => y - (marks ? 26 : 10)));
+  let labelTop = Math.max(yOf('bass', 0) + 24, ...ys.map(y => y + (marks ? 26 : 14)));
+  let height = labelTop - top + LABEL_LINE * maxLines + 6;
+  // The page staff has a fixed frame: the plain grand staff plus LABEL_ROWS label lines. Its element height never depends
+  // on the notes, so a chord cannot move the page. A chord that needs more room (ledger notes) zooms the drawing out
+  // inside the same frame: the view box grows and the width in staff units grows with it (staffK < 1).
+  let frameH = 0;
+  if (!target) {
+    const fTop = yOf('treble', 8) - (marks ? 40 : 34), fLabelTop = yOf('bass', 0) + 24;
+    frameH = fLabelTop - fTop + LABEL_LINE * LABEL_ROWS + 6;
+    // Zoom k keeps the label lines at their px size: k * (labelTop - top) + label room = frameH.
+    const labH = LABEL_LINE * maxLines + 6;
+    const k = Math.min(1, (frameH - labH) / (labelTop - top));
+    if (k >= 0.999) { top = fTop; height = frameH; } else height = frameH / k;
+    if (!again) { // fit the view: redraw once at the new scale or zoom
+      const want = staffScale(frameH, staffMaxPx());
+      if (Math.abs(want - staffSc) > 0.01 || Math.abs(k - staffK) > 0.01) { staffSc = want; staffK = k >= 0.999 ? 1 : k; return drawStaff(cols, now, cursor, target, marks, true); }
+    }
   }
   svg.setAttribute('viewBox', `0 ${top} ${width} ${height}`);
-  svg.setAttribute('height', Math.round(height * sc));
+  svg.setAttribute('height', Math.round((target ? height : frameH) * sc));
   svg.textContent = '';
   const lines = el('g', { stroke: 'var(--staff)', 'stroke-width': 1 }, svg);
   for (const staff of ['treble', 'bass'])
@@ -1276,7 +1299,13 @@ function drawStaff(cols, now, cursor, target, marks, again) {
         el('line', { x1: x - 8, x2: x + 8, y1: y, y2: y, stroke: 'var(--staff)', 'stroke-width': 1.2 }, g);
       }
     }
-    if (plan[j]) [...col.notes].sort((a, b) => b.midi - a.midi).forEach((n, k) => drawLabel(g, cx, labelTop + LABEL_LINE * k + 9, n, 99));
+    if (plan[j]) {
+      const colsN = labCols(col), w = nameW(col);
+      [...col.notes].sort((a, b) => b.midi - a.midi).forEach((n, k) => {
+        const c = colsN > 1 ? Math.floor(k / rowsMax) : 0, r = colsN > 1 ? k % rowsMax : k;
+        drawLabel(g, cx + (c - (colsN - 1) / 2) * w, labelTop + (LABEL_LINE * r + 9) * f, n, 99, f);
+      });
+    }
   });
   if (mk) { // rests per hand, up to now
     const t0 = shown.length ? shown[0].t0 : Infinity;
