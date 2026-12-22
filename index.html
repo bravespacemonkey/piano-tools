@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261222-1726">
+<meta name="piano-tools-version" content="20261222-1814">
 <title>Piano</title>
 <style>
   :root {
@@ -560,7 +560,7 @@
     .actRow .seg { flex:1 1 100%; order:-1; }
     .dash #playerMore { padding:var(--s1) var(--s3); }
     /* the toast sits above the REC bar, never over the staff */
-    .toast { top:auto !important; bottom:calc(var(--rec-bar) + var(--s2)); }
+    .toast { bottom:auto; } /* round 11b: the page puts the toast over the staff body (showToast) */
     /* the metronome options: a bottom sheet over the control row and the REC bar, under the staff and the strip */
     .metroPop { left:var(--s4) !important; right:var(--s4); bottom:calc(var(--s2) + env(safe-area-inset-bottom)) !important; top:auto !important; width:auto; max-width:728px; margin-inline:auto; border-radius:16px; }
   }
@@ -577,7 +577,7 @@
     /* the options sit over the right column and REC, never over the staff or the strip */
     .actRow .seg { padding:0; } .dash #playerMore { padding:0 !important; } /* the review rows fit the 208 px rail with no inner scroll */
     .metroPop { top:auto !important; bottom:var(--s2) !important; left:auto !important; right:calc(max(var(--s2), (100vw - 760px) / 2) + env(safe-area-inset-right)); width:336px; max-height:calc(100vh - 56px); overflow:visible; }
-    .toast { left:auto !important; right:calc(var(--fab-size) + 22px + env(safe-area-inset-right)); top:auto !important; bottom:var(--s2); max-width:250px; }
+    .toast { left:calc(var(--s4) + env(safe-area-inset-left)) !important; right:auto; transform:none; bottom:auto; max-width:360px; }
   }
   /* round 11, second pass */
   body:has(#metroCard:not([hidden])) #fab, body:has(#metroCard:not([hidden])) #fabDock { display:none; } /* the sheet covers REC: it has its own ▶/■ and ✕ */
@@ -619,6 +619,65 @@
     #rail { padding-bottom:var(--rec-bar); }
   }
   .metroPop .metroStatus, .metroPop .beats { display:none !important; } /* round 11: the sheet stays under the strip; ♩ shows the state (red ring) and its title has the status text */
+  /* ---- Round 11b (ux-retest-1726 P1-P9) ---- */
+  .rhyTempo { grid-template-columns:64px minmax(0, 1fr) 64px; } .rhyTempo input { min-width:0; width:100%; } /* P1 */
+  .check { min-height:48px; margin-top:var(--s2); }
+  body.piece-open[data-screen="pieces"] { height:auto; overflow:visible; } /* P2: the piece view uses page scroll, no inner box */
+  body.piece-open #pieceView { overflow:visible; flex:none; }
+  body.piece-open .pieceTools { margin-top:var(--s2); }
+  #pieceView > .nameRow { flex-wrap:wrap; } #pieceView > .nameRow h3 { flex:1 1 100%; white-space:normal; } /* P6 */
+  header.top { flex-wrap:nowrap !important; } .top h1, #title { margin:0 0 0 var(--s1); flex:1 1 auto; min-width:0; } /* P7 */
+  .badge.play { background:color-mix(in srgb, var(--accent) 18%, var(--surface2)); color:var(--accent); } /* P9: tonal, not a primary button */
+  .metroCtl .metroGo:not(.on) .beatLight { visibility:hidden; } /* P9 */
+  /* P8: spacing on the 4 px scale */
+  header.top { padding-top:var(--s2); padding-bottom:var(--s2); }
+  .chip { padding:0 var(--s3); } body:not([data-screen="main"]) .top h1 { font-size:18px; } #pieceBox svg { display:block; }
+  button, .chip, .fab, .pill { gap:var(--s1); } .chip { gap:var(--s2); }
+  #staffCard { margin-bottom:var(--s2); } #staffMode, .badge { padding:0 var(--s3); }
+  #bpmIn { padding:0; } #toast { padding:var(--s2) var(--s4); } #seek { margin:0; }
+  #playerMore { margin-bottom:var(--s2); } #viewSeg { margin-top:0; }
+  .seg button, .actRow .seg button { padding:0 var(--s1) !important; }
+  .playerCard .seg, .actRow .seg { padding:var(--s1); }
+  .strip, .staffCard .strip { margin-top:var(--s1); } .card h2 { margin:var(--s1) var(--s1) var(--s2); }
+  .sess .open { padding:var(--s2); } #importLbl { padding:0 var(--s3); } .lbl { margin:var(--s3) var(--s1) var(--s2); }
+  .legend { margin:var(--s2) var(--s1) 0; gap:var(--s1) var(--s4); } select { padding:0 var(--s3); }
+  .hint { margin:var(--s2) var(--s1); } .row { padding:var(--s2) var(--s1); gap:var(--s3); }
+  @media not ((orientation:landscape) and (max-height:560px)) {
+    #checkBox { margin-top:var(--s2) !important; } /* P5 */
+    #staffMode { font-size:14px; } #fabTime { font-size:14px; }
+    /* P4: live and recording mode: no dash; the strip moves above the staff, and the staff takes the height */
+    body:not(.has-player) #dash { display:none; }
+    body[data-screen="main"]:not(.has-player) .staffCard { display:flex; flex-direction:column; }
+    body:not(.has-player) .staffCard .staffHead { order:0; } body:not(.has-player) .staffCard .strip { order:1; margin:0 0 var(--s2); }
+    body:not(.has-player) .staffCard #checkBox { order:1; } body:not(.has-player) .staffCard #staffBox { order:2; }
+    body:not(.has-player) #rail { flex:none; padding-bottom:0; } /* the dock inside it is fixed in the REC bar */
+    body:has(#metroCard:not([hidden])) #dash { visibility:hidden; } /* the sheet covers the review rows */
+  }
+  @media (orientation:landscape) and (max-height:560px) {
+    body[data-screen="main"], body { padding-right:calc(var(--fab-size) + var(--s6) + env(safe-area-inset-right)); }
+    body[data-screen="main"] header.top { padding:0 0 var(--s1); }
+    body.piece-open #pieceView { row-gap:var(--s2); }
+    body:has(#metroCard:not([hidden])) .staffCard .playerCard, body:has(#metroCard:not([hidden])) #rail { visibility:hidden; } /* covered by the sheet */
+  }
+  /* P8, second pass: the remaining off-scale values */
+  button, .btnLike, a.btnLike { padding-left:var(--s3); padding-right:var(--s3); }
+  .seg button, .actRow .seg button { padding:0 var(--s1) !important; }
+  .step button, .metroCtl .metroGo, .metroCtl .metroMore, .metroPop .popGo, .metroPop #metroClose, .metroPop .tap, .playBtn, .fab, .chip.icon, .sess .ib, .actRow > button, .actRow > a { padding:0 !important; }
+  header.top { padding-top:var(--s2) !important; padding-bottom:var(--s2) !important; }
+  .pill { gap:var(--s1) !important; } #viewSeg { margin:0 !important; }
+  #checkBox { gap:var(--s2) !important; } #checkBox .info { padding:0 var(--s3) !important; }
+  #rhythmInfo, #pieceTitle, #folderTitle, .nameRow h3 { margin:0 !important; }
+  .actions, .stats { margin-top:var(--s3) !important; } #recFolder { padding:0 var(--s3) !important; }
+  #rhyBpm, #bpmIn, input[type=number] { padding:0 !important; } .check { gap:var(--s3) !important; } .check input { margin:var(--s1) !important; }
+  .dlgBtns { margin-top:var(--s4) !important; } .menu a { padding:0 var(--s4) !important; }
+  .crumbs { padding:var(--s1) var(--s1) var(--s3) !important; } .frow { padding:var(--s2) var(--s3) !important; }
+  #scrLog .card div, .logStats > div { padding:var(--s2) !important; } #logDays { padding-bottom:var(--s4) !important; gap:var(--s1) !important; }
+  #pieceView { padding:var(--s2) var(--s3) !important; } .pieceLegend { margin-top:var(--s2) !important; gap:var(--s2) var(--s3) !important; }
+  @media (orientation:landscape) and (max-height:560px) {
+    body[data-screen="main"] header.top { padding:0 0 var(--s1) !important; }
+    body[data-screen="main"] #checkBox { padding:0 var(--s2) !important; margin:0 0 var(--s1) !important; }
+  }
+  @media not ((orientation:landscape) and (max-height:560px)) { body:not(.has-player) .staffCard .strip { margin:var(--s1) 0 var(--s2) !important; } }
 </style>
 </head>
 <body>
@@ -670,7 +729,7 @@
 </div>
 <div id="dock" class="dock">
   <div id="metroCtl" class="metroCtl"><button id="metroGo" class="metroGo" aria-pressed="false" aria-label="Metronome off. Tap to start. Hold for the options.">♩<i id="beatLight" class="beatLight" aria-hidden="true"></i></button><button id="metroBtn" class="soft metroMore" aria-expanded="false" aria-controls="metroCard" aria-label="Metronome options">▾</button></div>
-  <input type="text" id="recName" aria-label="Session name" placeholder="Session name" maxlength="60" autocomplete="off">
+  <input type="text" id="recName" aria-label="Session name" placeholder="Name" maxlength="60" autocomplete="off">
 </div>
 </div>
 
@@ -796,7 +855,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261222-1726</span></footer>
+<footer class="ver">Version <span id="ver">20261222-1814</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
@@ -1351,6 +1410,7 @@ const say = (el, good, text) => {
   if (!TOAST_IDS.has(el.id) || !text) return;
   // The page does not scroll, so a status message shows as a toast under the top bar: 3 s, or 6 s for an error.
   const t = document.getElementById('toast'); t.textContent = text; t.className = 'toast ' + (good === false ? 'bad' : good ? 'ok' : ''); t.hidden = false;
+  const sb = document.getElementById('staffBox').getBoundingClientRect(); if (sb.height > 60) t.style.top = Math.round(sb.top + 8) + 'px'; // round 11b: over the staff body, never over a control
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, good === false ? 6000 : 3000);
 };
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -1406,7 +1466,7 @@ function drawLabel(parent, x, y, n, maxW, f = 1) { // f: size factor in staff un
 }
 // Staff scale in px per SVG unit. 1.15 normally; smaller when the staff card must fit a short landscape view.
 let staffSc = 1.15;
-const STAFF_CAP = 1.35; // round 11: the live staff grows into the free height; 1.35 leaves room for the metronome sheet under the strip
+const STAFF_CAP = 1.75; // round 11b: the live staff takes the height of the old dash band (bigger notes, fewer notes across) // round 11: the live staff grows into the free height; 1.35 leaves room for the metronome sheet under the strip
 const shortLandscape = () => window.matchMedia && matchMedia('(orientation:landscape) and (max-height:560px)').matches;
 // The main screen does not scroll: the staff gets the height that is left after the top bar, the staff card rows,
 // the dock and a minimum for the dash (portrait). In landscape the staff card has the full height under the top bar.
@@ -1419,7 +1479,8 @@ function staffMaxPx() {
   if (shortLandscape()) return innerHeight - top - other - 8; // round 11: 8, so the drawing is never 4 px taller than its box (R4) // the transport sits in the right rail (absolute), not under the staff
   const dock = $('dock'), dockH = dock.offsetHeight + (parseFloat(getComputedStyle(dock).marginBottom) || 0); // round 11: plus the REC bar under it
   const pm = $('playerMore'), need = pm && !pm.hidden && pm.offsetParent ? pm.offsetHeight + (parseFloat(getComputedStyle(pm).marginBottom) || 0) + 12 : 0; // the review rows fit without an inner scroll
-  return Math.max(110, innerHeight - top - other - dockH - Math.max(DASH_MIN, need) - 12);
+  const dashMin = $('dash').offsetParent ? Math.max(DASH_MIN, need) : 0; // round 11b: no dash in live mode (portrait), the staff takes its height
+  return Math.max(110, innerHeight - top - other - dockH - dashMin - 12);
 }
 function drawRest(g, x, staff, gl, color) {
   const y4 = yOf(staff, 4), a = { fill: color, stroke: 'none' };
@@ -1933,7 +1994,7 @@ async function stopRec() {
   const along = pz.on && pz.cur && route.screen === 'pieces' ? pz.cur : null;
   if (along) { s.pieceId = along.id; if (!$('recName').value.trim()) s.name = along.name + ' ' + defaultName(r.created).slice(5); }
   if (r.metro && r.metro.clicks.length) s.metronome = { bpm: r.metro.bpm, meter: r.metro.meter, clicks: r.metro.clicks, firstDownbeatMs: r.metro.firstDownbeatMs, countIn: r.metro.countIn };
-  $('recName').value = ''; $('recName').placeholder = 'Session name';
+  $('recName').value = ''; $('recName').placeholder = 'Name';
   try { await dbPut(s); say($('recStatus'), true, 'Saved "' + s.name + '" · ' + formatTime(endMs) + ' · ' + s.noteCount + ' notes'); }
   catch (err) { say($('recStatus'), false, 'Could not save in the browser: ' + err.message + '. Use the save buttons now.'); }
   sessions.unshift(s);
@@ -2595,7 +2656,8 @@ $('rhythmBtn').onclick = () => {
   $('rhyBar1').checked = v.firstDownbeatMs != null;
   $('rhyBar1At').textContent = formatTime(v.firstDownbeatMs != null && !player.T ? v.firstDownbeatMs : player.T);
   $('rhyForce').checked = !!v.force;
-  $('rhyGuess').textContent = r && r.meter ? 'Guess: ' + r.meter.name + ' at ' + Math.round(r.tempo.bpm) + ' BPM. Close options: ' + r.meter.alternatives.slice(1, 3).map(a => a.meter).join(', ') + '. Check 2/4 against 4/4, 6/8 against 3/4, and where bar 1 starts.' : '';
+  const alts = r && r.meter ? r.meter.alternatives.slice(1, 3).map(a => a.meter).filter(Boolean) : [];
+  $('rhyGuess').textContent = r && r.meter ? 'Guess: ' + r.meter.name + ' at ' + Math.round(r.tempo.bpm) + ' BPM.' + (alts.length ? ' Close options: ' + alts.join(', ') + '.' : '') + ' Check 2/4 against 4/4, 6/8 against 3/4, and where bar 1 starts.' : '';
   $('rhyDlg').returnValue = '';
   $('rhyDlg').showModal();
 };
@@ -3127,7 +3189,7 @@ function applyRoute() {
   for (const a of document.querySelectorAll('#menu a')) {
     if (a.dataset.screen === route.screen) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
   }
-  $('title').textContent = route.screen === 'pieces' && route.piece && pz.list.find(p => String(p.id) === route.piece) ? pz.list.find(p => String(p.id) === route.piece).name : TITLES[route.screen];
+  $('title').textContent = route.screen === 'pieces' && route.piece && shortLandscape() && /* round 11b P7: portrait shows the name in the piece card, the top bar says Pieces */ pz.list.find(p => String(p.id) === route.piece) ? pz.list.find(p => String(p.id) === route.piece).name : TITLES[route.screen];
   document.body.dataset.screen = route.screen;
   closeMenu();
   if (route.screen === 'sessions' && route.folder && folders.some(f => f.id === route.folder)) { lastFolder = route.folder; localStorage.setItem('piano-folder', lastFolder); }
