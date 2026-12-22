@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261222-1449">
+<meta name="piano-tools-version" content="20261222-1618">
 <title>Piano</title>
 <style>
   :root {
@@ -474,6 +474,38 @@
     body.has-player.metro-open:not(.recording) .rail { padding-top:106px; } /* N12: 4 px between the source row and the metronome row */
     .toast { left:max(10px, calc(50% - 370px)); transform:none; top:56px; max-width:440px; } /* N4: over the staff body, left of the right column */
   }
+  /* ---- Round 10: the metronome is one ♩ button (a tap starts or stops it) with a ▾ popover for the options; the note names live in Settings ---- */
+  .metroCtl { display:flex; align-items:center; gap:8px; flex:none; } /* 8 px between neighbour buttons */
+  .metroCtl .metroGo { position:relative; width:56px; min-width:56px; height:44px; min-height:44px; padding:0; border-radius:22px; font-size:22px; line-height:1; background:var(--surface2); color:var(--fg); border:2px solid var(--line); -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; touch-action:manipulation; }
+  .metroCtl .metroGo.on { background:var(--accent); color:var(--on-accent); border-color:var(--accent); }
+  .metroCtl .metroGo.warn { border-color:var(--bad); }
+  .metroCtl .beatLight { position:absolute; top:5px; right:8px; width:10px; height:10px; }
+  .metroCtl .metroGo.on .beatLight.on:not(.one) { background:#fff; border-color:#fff; }
+  .metroCtl .metroMore { width:44px; min-width:44px; height:44px; min-height:44px; padding:0; font-size:16px; }
+  .metroCtl .metroMore.on { background:var(--accent); color:var(--on-accent); }
+  .dock, body.has-player:not(.recording) .dock { grid-template-columns:auto minmax(0, 1fr); align-items:center; column-gap:8px; }
+  #dock > #metroCtl { grid-row:1; grid-column:1; } /* ids: the round 9c review rule spans every dock child but the name field */
+  .dock > #recName, body.has-player:not(.recording) .dock #recName { grid-row:1; grid-column:2; }
+  .metroPop { position:fixed; z-index:30; width:min(368px, calc(100vw - 16px)); margin:0; padding:10px; display:grid; gap:8px; box-shadow:0 12px 32px rgba(0,0,0,.45); }
+  .metroPop[hidden] { display:none; }
+  .metroPop .popRow { display:flex; align-items:center; gap:8px; }
+  .metroPop .bpmStep { gap:0; } .metroPop .bpmStep button { min-width:44px; } .metroPop .bpmStep input { width:3em; }
+  .metroPop .tap { height:44px; min-height:44px; min-width:52px; padding:0 8px; }
+  .metroPop .beats { flex:1 1 auto; margin:0; gap:4px; } .metroPop .beats i { width:9px; height:9px; } .metroPop .beats i.acc { width:12px; height:12px; }
+  .metroPop #metroClose { flex:none; }
+  .metroPop .seg { margin:0; } .metroPop .seg button { min-height:44px; }
+  .metroPop .clickRow { display:flex; flex-wrap:wrap; gap:8px; }
+  .metroPop .pill { flex:1 1 30%; min-height:44px; font-size:12.5px; gap:3px; }
+  .metroPop .metroStatus { min-height:18px; }
+  body:not([data-screen="main"]) .metroCtl, body:not([data-screen="main"]) .metroPop { display:none !important; }
+  @media (orientation:landscape) and (max-height:560px) {
+    header.top .metroCtl { margin:0 2px; } /* with the 6 px bar gap: 8 px to each neighbour */
+    .dock, body.has-player:not(.recording) .dock { grid-template-columns:minmax(0, 1fr); }
+    .dock > #recName, body.has-player:not(.recording) .dock #recName { grid-column:1; }
+    .metroPop { width:440px; max-height:calc(100vh - 52px); overflow-y:auto; overscroll-behavior:contain; }
+    .metroPop .clickRow { flex-wrap:nowrap; }
+    .metroPop .pill { flex:1 1 0; font-size:12px; }
+  }
 </style>
 </head>
 <body>
@@ -494,7 +526,7 @@
 
 <main id="scrMain" data-screen="main">
 <section class="card staffCard" id="staffCard">
-  <div class="staffHead"><button id="staffMode" class="badge" type="button" aria-label="Staff mode. Tap for the colour key.">Live</button><button id="namesBtn" class="soft small aa" aria-label="Note names">Aa</button><div id="last" aria-live="polite"></div><button id="clearBtn" class="soft small" aria-label="Clear the live staff">Clear</button><button id="liveBtn" class="soft small" hidden>Back to live</button></div>
+  <div class="staffHead"><button id="staffMode" class="badge" type="button" aria-label="Staff mode. Tap for the colour key.">Live</button><div id="last" aria-live="polite"></div><button id="clearBtn" class="soft small" aria-label="Clear the live staff">Clear</button><button id="liveBtn" class="soft small" hidden>Back to live</button></div>
   <div id="checkBox" class="checkBox" hidden></div>
   <div id="staffBox"><svg id="staff" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grand staff with the notes"></svg></div>
   <div id="playerCard" class="playerCard" hidden>
@@ -524,36 +556,25 @@
 </section>
 </div>
 <div id="dock" class="dock">
-  <button id="metroFold" class="soft small metroFold" aria-label="Show the metronome" aria-expanded="false">♩</button>
-  <div class="metroRow">
-    <button id="metroGo" class="metroGo" aria-label="Start the metronome">♩ ▶</button><i id="beatLight" class="beatLight" aria-hidden="true"></i>
-    <div class="step bpmStep"><button id="bpmDown" aria-label="Slower">−</button><input type="number" id="bpmIn" min="40" max="208" value="100" aria-label="Tempo in beats per minute"><button id="bpmUp" aria-label="Faster">+</button></div>
-    <button id="metroBtn" class="soft small" aria-expanded="false" aria-controls="metroCard" aria-label="Metronome settings">♩ ⚙</button>
-  </div>
-  <div class="clickRow" role="group" aria-label="Where the click plays">
-    <label class="pill" title="Click on the phone"><input type="checkbox" id="clickSoundChk" checked aria-label="Click on the phone"><span>Phone</span></label>
-    <label class="pill" title="Click on the keyboard"><input type="checkbox" id="clickMidiChk" checked aria-label="Click on the keyboard"><span>Keys</span></label>
-    <label class="pill" title="Click while recording"><input type="checkbox" id="clickRecChk" checked aria-label="Click while recording"><span>REC</span></label>
-    <label class="pill" title="One bar count-in before a recording"><input type="checkbox" id="countInChk" checked aria-label="Count-in: one bar before a recording"><span class="lg">Count-in</span><span class="sh">Count</span></label>
-  </div>
-  <div id="metroStatus" class="metroStatus" role="status">Clicks to: both</div>
+  <div id="metroCtl" class="metroCtl"><button id="metroGo" class="metroGo" aria-pressed="false" aria-label="Metronome off. Tap to start. Hold for the options.">♩<i id="beatLight" class="beatLight" aria-hidden="true"></i></button><button id="metroBtn" class="soft metroMore" aria-expanded="false" aria-controls="metroCard" aria-label="Metronome options">▾</button></div>
   <input type="text" id="recName" aria-label="Session name" placeholder="Session name" maxlength="60" autocomplete="off">
 </div>
 </div>
 
-<section class="card sheetCard" id="metroCard" hidden aria-label="Metronome settings">
-  <div class="nameRow"><h3>Metronome</h3><button id="metroClose" class="soft small" aria-label="Close the metronome settings">✕</button></div>
-  <div class="metroTop">
-    <div class="metroTempo"><input type="range" id="bpmRange" min="40" max="208" value="100" aria-label="Tempo"></div>
-    <button id="tapBtn" class="soft tap" aria-label="Tap the tempo">Tap</button>
-  </div>
-  <div class="beats" id="beatDots" aria-hidden="true"></div>
+<section class="card metroPop" id="metroCard" hidden aria-label="Metronome options">
+  <div class="popRow"><div class="step bpmStep"><button id="bpmDown" aria-label="Slower">−</button><input type="number" id="bpmIn" min="40" max="208" value="100" aria-label="Tempo in beats per minute"><button id="bpmUp" aria-label="Faster">+</button></div>
+    <button id="tapBtn" class="soft tap" aria-label="Tap the tempo">Tap</button><div class="beats" id="beatDots" aria-hidden="true"></div><button id="metroClose" class="soft small" aria-label="Close the metronome options">✕</button></div>
   <div class="seg four" id="meterSeg" role="group" aria-label="Beats per bar">
     <button data-meter="2/4" aria-pressed="false">2/4</button><button data-meter="3/4" aria-pressed="false">3/4</button><button data-meter="4/4" aria-pressed="true">4/4</button><button data-meter="6/8" aria-pressed="false">6/8</button>
   </div>
-  <label class="check"><input type="checkbox" id="accentChk" checked> Accent on beat 1</label>
-  <div class="hint">Count-in: one bar of clicks before the recording starts. REC: the click starts when you tap REC and stops when you tap Stop.</div>
-  <div class="hint">In 6/8 the tempo is the dotted quarter, and the metronome clicks every eighth.</div>
+  <div class="clickRow" role="group" aria-label="Where and when the click plays">
+    <label class="pill" title="Click on the phone"><input type="checkbox" id="clickSoundChk" checked aria-label="Click on the phone"><span>Phone</span></label>
+    <label class="pill" title="Click on the keyboard"><input type="checkbox" id="clickMidiChk" checked aria-label="Click on the keyboard"><span>Keys</span></label>
+    <label class="pill" title="The click starts with REC and stops with Stop"><input type="checkbox" id="clickRecChk" checked aria-label="Click while recording"><span>REC</span></label>
+    <label class="pill" title="One bar count-in before a recording"><input type="checkbox" id="countInChk" checked aria-label="Count-in: one bar before a recording"><span>Count-in</span></label>
+    <label class="pill" title="Accent on beat 1"><input type="checkbox" id="accentChk" checked aria-label="Accent on beat 1"><span>Accent</span></label>
+  </div>
+  <div id="metroStatus" class="metroStatus" role="status">Clicks to: both</div>
 </section>
 </main>
 
@@ -662,7 +683,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261222-1449</span></footer>
+<footer class="ver">Version <span id="ver">20261222-1618</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
@@ -2374,33 +2395,44 @@ function updateMetroStatus() {
   const st = $('metroStatus'), kbdMissing = metro.midi && !midiOut;
   const to = metro.sound && metro.midi && midiOut ? 'both' : metro.midi && midiOut ? 'keyboard' : metro.sound ? 'phone' : 'nowhere (turn on Phone or Keyboard)';
   if (metro.on && metro.stalled) { // the audio clock stands still: the keyboard click still keeps the beat
-    st.textContent = 'Phone sound is not running · clicks to: ' + (metro.midi && midiOut ? 'keyboard' : 'nowhere. Tap ♩ ■ and ♩ ▶ again');
-    st.classList.add('warn'); return;
+    st.textContent = 'Phone sound is not running · clicks to: ' + (metro.midi && midiOut ? 'keyboard' : 'nowhere. Tap ♩ twice to restart');
+    st.classList.add('warn');
+  } else {
+    st.textContent = kbdMissing ? 'Keyboard not connected: tap Keyboard at the top' + (metro.sound ? ' · clicks to: phone' : '') : 'Clicks to: ' + to;
+    st.classList.toggle('warn', kbdMissing || (!metro.sound && !metro.midi));
   }
-  st.textContent = kbdMissing ? 'Keyboard not connected: tap Keyboard at the top' + (metro.sound ? ' · clicks to: phone' : '') : 'Clicks to: ' + to;
-  st.classList.toggle('warn', kbdMissing || (!metro.sound && !metro.midi));
+  // The status line is in the popover; ♩ gets a red ring while a running click cannot be heard everywhere it should be.
+  $('metroGo').classList.toggle('warn', metro.on && st.classList.contains('warn')); $('metroGo').title = st.textContent;
 }
 function updateMetroUi() {
-  $('bpmIn').value = metro.bpm; $('bpmRange').value = metro.bpm;
-  $('metroGo').textContent = metro.on ? '♩ ■' : '♩ ▶'; $('metroGo').classList.toggle('on', metro.on);
-  $('metroGo').setAttribute('aria-label', metro.on ? 'Stop the metronome' : 'Start the metronome');
-  $('metroBtn').classList.toggle('on', metro.on);
+  $('bpmIn').value = metro.bpm;
+  $('metroGo').classList.toggle('on', metro.on); $('metroGo').setAttribute('aria-pressed', String(metro.on));
+  $('metroGo').setAttribute('aria-label', 'Metronome ' + (metro.on ? 'on, ' : 'off, ') + metro.bpm + ' BPM ' + metro.meter + '. Tap to ' + (metro.on ? 'stop' : 'start') + '. Hold for the options.');
   for (const b of document.querySelectorAll('#meterSeg button')) b.setAttribute('aria-pressed', String(b.dataset.meter === metro.meter));
   const n = METRO_METERS[metro.meter], dots = $('beatDots');
   if (dots.children.length !== n) { dots.innerHTML = ''; for (let i = 0; i < n; i++) { const d = document.createElement('i'); if (clickLevel(i, metro.meter)) d.className = 'acc'; dots.append(d); } }
   $('accentChk').checked = metro.accent; $('countInChk').checked = metro.countIn; $('clickSoundChk').checked = metro.sound; $('clickMidiChk').checked = metro.midi; $('clickRecChk').checked = metro.recClick;
   updateMetroStatus();
 }
-function showMetroCard(open) { $('metroCard').hidden = !open; $('metroBtn').setAttribute('aria-expanded', String(open)); }
+// The popover opens next to ♩: above it in portrait (clear of REC), under it in landscape (left of REC).
+function placeMetroCard() {
+  const card = $('metroCard'), g = $('metroCtl').getBoundingClientRect(), f = $('fab').getBoundingClientRect(), w = card.offsetWidth;
+  if (shortLandscape()) { card.style.top = Math.round(g.bottom + 4) + 'px'; card.style.bottom = 'auto'; card.style.left = Math.round(Math.max(8, Math.min(g.right - w, f.left - 8 - w))) + 'px'; }
+  else { card.style.top = 'auto'; card.style.bottom = Math.round(innerHeight - Math.min(g.top, f.top) + 6) + 'px'; card.style.left = Math.round(Math.max(8, Math.min(g.left, innerWidth - 8 - w))) + 'px'; }
+}
+function showMetroCard(open) { $('metroCard').hidden = !open; $('metroBtn').setAttribute('aria-expanded', String(open)); $('metroBtn').classList.toggle('on', open); if (open) placeMetroCard(); }
 $('metroBtn').onclick = e => { e.stopPropagation(); showMetroCard($('metroCard').hidden); };
 $('metroClose').onclick = () => showMetroCard(false);
-$('metroFold').onclick = () => { const open = !document.body.classList.contains('metro-open'); document.body.classList.toggle('metro-open', open); $('metroFold').setAttribute('aria-expanded', String(open)); render(); };
-document.addEventListener('click', e => { if (!$('metroCard').hidden && !e.target.closest('#metroCard, #dock')) showMetroCard(false); });
-$('metroGo').onclick = () => { if (metro.on) metroStop(); else metroStart(false); };
+document.addEventListener('click', e => { if (!$('metroCard').hidden && !e.target.closest('#metroCard, #metroCtl')) showMetroCard(false); });
+// ♩: a tap starts or stops the click; a hold of 500 ms opens the options and does not start the click.
+const metroHold = { timer: 0, fired: false };
+$('metroGo').addEventListener('pointerdown', () => { metroHold.fired = false; clearTimeout(metroHold.timer); metroHold.timer = setTimeout(() => { metroHold.fired = true; showMetroCard(true); }, 500); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('metroGo').addEventListener(ev, () => clearTimeout(metroHold.timer));
+$('metroGo').addEventListener('contextmenu', e => e.preventDefault());
+$('metroGo').onclick = () => { if (metroHold.fired) { metroHold.fired = false; return; } if (metro.on) metroStop(); else metroStart(false); };
 $('bpmDown').onclick = () => setBpm(metro.bpm - 1);
 $('bpmUp').onclick = () => setBpm(metro.bpm + 1);
 $('bpmIn').onchange = () => setBpm(Number($('bpmIn').value) || metro.bpm);
-$('bpmRange').oninput = () => setBpm(Number($('bpmRange').value));
 $('tapBtn').onclick = () => {
   const now = performance.now();
   if (metro.taps.length && now - metro.taps[metro.taps.length - 1] > 2000) metro.taps = [];
@@ -3002,8 +3034,6 @@ function updateMode() {
   $('lhChannel').value = String(opts.lhChannel);
   $('splitName').textContent = noteName(opts.split, opts.names);
   for (const b of document.querySelectorAll('#namesSeg button')) b.setAttribute('aria-pressed', String(b.dataset.names === opts.names));
-  $('namesBtn').textContent = opts.names === 'letter' ? 'C D' : 'Do Re';
-  $('namesBtn').setAttribute('aria-label', 'Note names: ' + (opts.names === 'letter' ? 'C D E' : 'Do Re Mi') + '. Tap to change.');
   $('zoomName').textContent = '×' + ZOOMS[zoomIdx];
   $('modeHint').textContent = byChannel
     ? 'Notes on the selected channel go to the left hand. Turn on SPLIT on the keyboard. The MIDI log shows the channel of each note.'
@@ -3020,7 +3050,6 @@ $('zoomOut').onclick = () => { zoomIdx = Math.max(0, zoomIdx - 1); updateMode();
 $('zoomIn').onclick = () => { zoomIdx = Math.min(ZOOMS.length - 1, zoomIdx + 1); updateMode(); render(); };
 function setNames(n) { opts.names = n; updateMode(); $('last').textContent = ''; render(); prepareSheet(player.s); }
 for (const b of document.querySelectorAll('#namesSeg button')) b.onclick = () => setNames(b.dataset.names);
-$('namesBtn').onclick = () => setNames(opts.names === 'letter' ? 'solfege' : 'letter'); // the frequent setting, on the staff
 $('moreBtn').onclick = () => { if (player.s) { prepareSheet(player.s); $('infoDlg').showModal(); } };
 $('infoClose').onclick = () => $('infoDlg').close();
 $('moveBtn').onclick = () => { $('infoDlg').close(); if (player.s) moveSession(player.s); };
@@ -3030,7 +3059,9 @@ $('checkDlg').onclick = e => { if (e.target === $('checkDlg')) $('checkDlg').clo
 $('clearBtn').onclick = () => { liveCols = []; liveEnd = null; updateLiveBtn(); logLines.length = 0; $('log').textContent = ''; $('last').textContent = ''; render(); };
 // Landscape: the badge, the note names, the last notes and Clear go into the top bar, so nothing lies over the staff (D3).
 function placeHead() {
-  const head = document.querySelector('.staffHead'), bar = document.querySelector('header.top'), fold = $('metroFold');
+  const head = document.querySelector('.staffHead'), bar = document.querySelector('header.top'), fold = $('metroCtl');
+  if (!$('metroCard').hidden) { if (placeHead.land !== shortLandscape()) showMetroCard(false); else placeMetroCard(); } // a turn closes the options; the soft keyboard (tempo field) does not
+  placeHead.land = shortLandscape();
   if (shortLandscape()) { if (head.parentElement !== bar) bar.insertBefore(head, $('midiBtn')); if (fold.parentElement !== bar) bar.insertBefore(fold, $('midiBtn')); }
   else { if (head.parentElement !== $('staffCard')) $('staffCard').prepend(head); if (fold.parentElement !== $('dock')) $('dock').prepend(fold); }
 }
