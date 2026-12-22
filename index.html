@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261222-1439">
+<meta name="piano-tools-version" content="20261222-1449">
 <title>Piano</title>
 <style>
   :root {
@@ -466,7 +466,9 @@
     header.top .staffHead .aa { min-width:44px; width:auto; padding:0 8px; white-space:nowrap; } /* N11 */
     header.top .metroFold { margin-left:0; }
     .bpmStep button { min-width:44px; } /* N10 */
-    .bpmStep input { width:2.2em; }
+    .bpmStep input { width:44px; min-width:44px; padding:0; } /* the tempo field is a 44 px target too */
+    .bpmStep { gap:0; }
+    .metroRow { gap:2px; }
     .metroRow .metroGo { min-width:48px; padding:0 4px; }
     .metroRow #metroBtn { min-width:40px; padding:0 4px; }
     body.has-player.metro-open:not(.recording) .rail { padding-top:106px; } /* N12: 4 px between the source row and the metronome row */
@@ -660,7 +662,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261222-1439</span></footer>
+<footer class="ver">Version <span id="ver">20261222-1449</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
