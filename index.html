@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261222-1823">
+<meta name="piano-tools-version" content="20261222-1900">
 <title>Piano</title>
 <style>
   :root {
@@ -577,7 +577,7 @@
     /* the options sit over the right column and REC, never over the staff or the strip */
     .actRow .seg { padding:0; } .dash #playerMore { padding:0 !important; } /* the review rows fit the 208 px rail with no inner scroll */
     .metroPop { top:auto !important; bottom:var(--s2) !important; left:auto !important; right:calc(max(var(--s2), (100vw - 760px) / 2) + env(safe-area-inset-right)); width:336px; max-height:calc(100vh - 56px); overflow:visible; }
-    .toast { left:calc(var(--s4) + env(safe-area-inset-left)) !important; right:auto; transform:none; bottom:auto; max-width:360px; }
+    .toast { left:calc(var(--s4) + env(safe-area-inset-left)); right:auto; transform:none; bottom:auto; max-width:360px; }
   }
   /* round 11, second pass */
   body:has(#metroCard:not([hidden])) #fab, body:has(#metroCard:not([hidden])) #fabDock { display:none; } /* the sheet covers REC: it has its own ▶/■ and ✕ */
@@ -678,6 +678,15 @@
     body[data-screen="main"] #checkBox { padding:0 var(--s2) !important; margin:0 0 var(--s1) !important; }
   }
   @media not ((orientation:landscape) and (max-height:560px)) { body:not(.has-player) .staffCard .strip { margin:var(--s1) 0 var(--s2) !important; } }
+  /* ---- Round 11c (ux-retest-1823 Q1-Q4) ---- */
+  body.piece-open #cmpBox { padding:var(--s2) var(--s3) !important; } #cmpBox .verdict { margin-bottom:var(--s2); }
+  @media (orientation:landscape) and (max-height:560px) {
+    body[data-screen="pieces"]:not(.piece-open) { height:auto !important; overflow:visible !important; } /* Q3/Q4: page scroll, no inner box */
+    body[data-screen="pieces"]:not(.piece-open) #scrPieces > .card { overflow:visible !important; min-height:0; }
+    body[data-screen="pieces"]:not(.piece-open) #scrPieces { align-items:start; }
+    body.piece-open #pieceBox { top:calc(var(--top-h, 62px) + var(--s1)) !important; }
+    body.piece-open #cmpBox .verdict.hintLine { white-space:normal !important; } /* the play-along hint wraps; the compare summary stays one line (N2) */ /* Q1: the sticky staff stays under the sticky top bar */
+  }
 </style>
 </head>
 <body>
@@ -855,7 +864,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261222-1823</span></footer>
+<footer class="ver">Version <span id="ver">20261222-1900</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
@@ -1410,7 +1419,7 @@ const say = (el, good, text) => {
   if (!TOAST_IDS.has(el.id) || !text) return;
   // The page does not scroll, so a status message shows as a toast under the top bar: 3 s, or 6 s for an error.
   const t = document.getElementById('toast'); t.textContent = text; t.className = 'toast ' + (good === false ? 'bad' : good ? 'ok' : ''); t.hidden = false;
-  const sb = document.getElementById('staffBox').getBoundingClientRect(); if (sb.height > 60) t.style.top = Math.round(sb.top + 8) + 'px'; // round 11b: over the staff body, never over a control
+  const sb = document.getElementById('staffBox').getBoundingClientRect(); if (sb.height > 60) { t.style.top = Math.round(sb.top + 8) + 'px'; t.style.left = shortLandscape() ? Math.round(sb.left + 8) + 'px' : ''; } // Q2: in landscape, aligned with the staff // round 11b: over the staff body, never over a control
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, good === false ? 6000 : 3000);
 };
 const SVGNS = 'http://www.w3.org/2000/svg';
@@ -2812,7 +2821,8 @@ function pieceScale(height) {
   const h = el => el && !el.hidden ? el.offsetHeight : 0;
   // Keep the title row, the summary (or room for it), the tools and the legend on screen; the hints may scroll in the card.
   const rows = h(view.querySelector('.nameRow')) + Math.max(h($('cmpBox')), 50) + h(view.querySelector('.pieceTools')) + h(view.querySelector('.pieceLegend')) + 34;
-  const free = shortLandscape() ? view.clientHeight - 20 : view.clientHeight - rows;
+  // round 11c Q1: the piece view uses page scroll, so in landscape the staff fits the screen under the top bar (not the view box)
+  const free = shortLandscape() ? innerHeight - document.querySelector('header.top').offsetHeight - 28 : view.clientHeight - rows;
   return Math.max(0.5, Math.min(1.15, free / height));
 }
 function drawPiece() {
@@ -3105,7 +3115,7 @@ function startFollow() {
   pz.follow = new Follow.Follower(pz.piece, { startBar: pz.startBar, bpm: liveTempo() });
   pz.result = null;
   $('followBtn').classList.add('on'); $('followBtn').setAttribute('aria-pressed', 'true'); $('followBtn').textContent = '■ Stop play-along';
-  $('cmpBox').hidden = false; $('cmpBox').innerHTML = '<div class="verdict">Play from bar ' + pz.startBar + '. The cursor follows you.</div>';
+  $('cmpBox').hidden = false; $('cmpBox').innerHTML = '<div class="verdict hintLine">Play from bar ' + pz.startBar + '. The cursor follows you.</div>';
   if (!midiAccess) $('cmpBox').innerHTML += '<div class="bad">Tap Keyboard at the top first.</div>';
   drawPiece();
 }
