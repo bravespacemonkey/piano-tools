@@ -4,24 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261227-1227">
+<meta name="piano-tools-version" content="20261227-2005">
 <title>Piano</title>
 <style>
   :root {
-    --bg:#f6f7fb; --surface:#ffffff; --surface2:#eef1f6; --fg:#0f172a; --muted:#5b6478; --line:#dbe1ea;
-    --accent:#2563eb; --on-accent:#fff; --rec:#dc2626; --ok:#15803d; --bad:#b91c1c;
-    --rh:#2563eb; --lh:#d9480f; --staff:#9aa4b5; --paper:#ffffff;
+    --bg:#f7f4ef; --surface:#ffffff; --surface2:#efeae2; --fg:#27231f; --muted:#6b635a; --line:#e0d9cf;
+    --accent:#0f766e; --on-accent:#fff; --rec:#cf4339; --ok:#15803d; --bad:#b91c1c; --warn:#92400e;
+    --rh:#2563eb; --lh:#c2410c; --staff:#a79e92; --paper:#fffdf8;
   }
   :root[data-theme="dark"] {
-    --bg:#0b0f17; --surface:#141a25; --surface2:#1c2432; --fg:#e7ecf3; --muted:#9aa5b8; --line:#2a3445;
-    --accent:#6ea8ff; --on-accent:#0b0f17; --rec:#ff5d5d; --ok:#4ade80; --bad:#f87171;
-    --rh:#6ea8ff; --lh:#ff9f5a; --staff:#5d6b80; --paper:#0f141d;
+    --bg:#211f1e; --surface:#2b2927; --surface2:#383532; --fg:#f1ece6; --muted:#b9b1a8; --line:#46423e;
+    --accent:#6fc3b2; --on-accent:#10231f; --rec:#cf4339; --ok:#8fcf8a; --bad:#f28b82; --warn:#f0b775;
+    --rh:#8ab4f8; --lh:#f2b07a; --staff:#8a8279; --paper:#262422;
   }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg:#0b0f17; --surface:#141a25; --surface2:#1c2432; --fg:#e7ecf3; --muted:#9aa5b8; --line:#2a3445;
-      --accent:#6ea8ff; --on-accent:#0b0f17; --rec:#ff5d5d; --ok:#4ade80; --bad:#f87171;
-      --rh:#6ea8ff; --lh:#ff9f5a; --staff:#5d6b80; --paper:#0f141d;
+      --bg:#211f1e; --surface:#2b2927; --surface2:#383532; --fg:#f1ece6; --muted:#b9b1a8; --line:#46423e;
+      --accent:#6fc3b2; --on-accent:#10231f; --rec:#cf4339; --ok:#8fcf8a; --bad:#f28b82; --warn:#f0b775;
+      --rh:#8ab4f8; --lh:#f2b07a; --staff:#8a8279; --paper:#262422;
     }
   }
   * { box-sizing:border-box; }
@@ -193,7 +193,7 @@
   .scoreTiles div { background:var(--surface); border-radius:10px; padding:6px; text-align:center; }
   .scoreTiles b { display:block; font-size:22px; }
   .scoreTiles span { font-size:12px; color:var(--muted); }
-  .warn { color:#b45309; font-size:13px; margin-top:4px; }
+  .warn { color:var(--warn); font-size:13px; margin-top:4px; }
   .badge.new { background:var(--rec); color:#fff; font-size:11px; padding:1px 7px; border-radius:9px; margin-left:6px; vertical-align:middle; font-weight:700; }
   .photoRow { border:1px solid var(--line); border-radius:12px; padding:8px; margin-bottom:8px; }
   .photoRow img { display:block; width:100%; max-height:140px; object-fit:cover; object-position:top; background:#fff; border-radius:8px; }
@@ -202,7 +202,7 @@
   .photoRow .sub { font-size:13px; color:var(--muted); }
   .photoRow .acts { display:flex; gap:8px; margin-top:6px; }
   .omrWarn { margin-top:6px; padding:8px 10px; border-radius:10px; background:var(--surface2); font-size:13px; }
-  .omrWarn b { color:#b45309; }
+  .omrWarn b { color:var(--warn); }
   /* Landscape phone: the staff card fits the view (JS scales the staff), and the floating button moves to the right edge, outside the content column. */
   @media (orientation:landscape) and (max-height:560px) {
     :root { --fab-size:64px; }
@@ -497,7 +497,7 @@
   .metroPop .clickRow { display:flex; flex-wrap:wrap; gap:8px; }
   .metroPop .pill { flex:1 1 30%; min-height:44px; font-size:12.5px; gap:3px; }
   .metroPop .metroStatus { min-height:18px; }
-  body:not([data-screen="main"]) .metroCtl, body:not([data-screen="main"]) .metroPop { display:none !important; }
+  body:not([data-screen="main"]):not(.piece-open) .metroCtl, body:not([data-screen="main"]):not(.piece-open) .metroPop { display:none !important; }
   @media (orientation:landscape) and (max-height:560px) {
     header.top .metroCtl { margin:0 2px; } /* with the 6 px bar gap: 8 px to each neighbour */
     .dock, body.has-player:not(.recording) .dock { grid-template-columns:minmax(0, 1fr); }
@@ -677,7 +677,6 @@
     body[data-screen="main"] header.top { padding:0 0 var(--s1) !important; }
     body[data-screen="main"] #checkBox { padding:0 var(--s2) !important; margin:0 0 var(--s1) !important; }
   }
-  @media not ((orientation:landscape) and (max-height:560px)) { body:not(.has-player) .staffCard .strip { margin:var(--s1) 0 var(--s2) !important; } }
   /* ---- Round 11c (ux-retest-1823 Q1-Q4) ---- */
   body.piece-open #cmpBox { padding:var(--s2) var(--s3) !important; } #cmpBox .verdict { margin-bottom:var(--s2); }
   @media (orientation:landscape) and (max-height:560px) {
@@ -686,6 +685,109 @@
     body[data-screen="pieces"]:not(.piece-open) #scrPieces { align-items:start; }
     body.piece-open #pieceBox { top:calc(var(--top-h, 62px) + var(--s1)) !important; }
     body.piece-open #cmpBox .verdict.hintLine { white-space:normal !important; } /* the play-along hint wraps; the compare summary stays one line (N2) */ /* Q1: the sticky staff stays under the sticky top bar */
+  }
+  /* ---- Round 12: one fixed frame. Style guide: Material 3 (tonal surfaces with no outlines, one filled action per screen,
+     48 px targets, 8 px grid, 56 px floating button). Nothing opens above the staff, and no row appears or goes. ---- */
+  :root { --r-card:20px; --r-ctl:14px; }
+  .card { border:0; border-radius:var(--r-card); }
+  .card h2 { text-transform:none; letter-spacing:0; font-size:16px; color:var(--fg); }
+  button, .btnLike, select, input[type=text], input[type=number] { border-radius:var(--r-ctl); }
+  .chip, .pill, .badge { border-radius:24px; }
+  .chip { border:0; background:var(--surface); }
+  .badge { text-transform:none; letter-spacing:0; font-weight:600; }
+  .seg { border-radius:var(--r-ctl); } .seg button { border-radius:10px; }
+  .seg button[aria-pressed="true"] { background:color-mix(in srgb, var(--accent) 24%, var(--surface2)); color:var(--fg); box-shadow:none; }
+  .strip, #staffBox, #pieceBox { border:0; border-radius:var(--r-ctl); }
+  .stripWin { border-width:1px; }
+  input[type=text], select { border-color:transparent; }
+  .menu, .dlg { border:0; border-radius:var(--r-card); } .sheet { border-radius:var(--r-card) var(--r-card) 0 0; }
+  .playBtn { border-radius:50%; }
+  button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  body.recording .staffCard { box-shadow:0 0 0 2px var(--rec); border:0; }
+
+  /* REC: only the round button. Nothing behind it, so all that is beside it can be tapped. */
+  .fabDock, body[data-screen="main"] .fabDock { display:none !important; }
+  .fab { gap:var(--s1); font-size:12px; letter-spacing:0; box-shadow:0 2px 8px rgba(0,0,0,.35); }
+  .fab .ic { width:20px; height:20px; } .fab.on .ic { width:16px; height:16px; border-radius:4px; animation:none; }
+  #fabTime { font-size:12px !important; line-height:14px; } #fabTime:empty { display:none; }
+
+  /* The panel under the staff: a message line and two rows of 48 px, in every state */
+  .panel { display:grid; grid-template-columns:minmax(0, 1fr); grid-template-rows:20px 48px 48px; row-gap:var(--s2); flex:none; min-width:0; margin-top:var(--s1); }
+  .recLine { grid-row:1; font-size:13px; line-height:20px; color:var(--muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; padding:0 var(--s1); }
+  .panel .strip, .staffCard .panel .strip { grid-row:2; height:48px !important; margin:0 !important; }
+  .panel #recName { grid-row:3; width:100%; }
+  .panel .playerCard { grid-row:2; position:static !important; width:auto !important; background:transparent !important; min-width:0; }
+  .panel #playerMore { grid-row:3; margin:0 !important; padding:0 !important; }
+  .panel #viewSeg { background:transparent; padding:0 !important; } .panel #viewSeg button { background:var(--surface2); }
+  .panel #viewSeg button[aria-pressed="true"] { background:color-mix(in srgb, var(--accent) 28%, var(--surface2)); }
+  .panel .transport { display:grid; grid-template-columns:48px auto minmax(0, 1fr) auto 48px !important; gap:var(--s2) !important; margin:0 !important; align-items:center; }
+  .panel #moreBtn { width:48px; padding:0 !important; font-size:20px; }
+  body.has-player:not(.recording) .panel .strip, body.has-player:not(.recording) .panel #recName { display:none !important; }
+  body.recording #playerMore, body.recording .playerCard { display:none !important; }
+  /* the verdict of a check takes the place of the note names in the head row */
+  .staffHead #checkBox { flex:1 1 0; min-width:0; min-height:0; margin:0 !important; padding:0 !important; background:transparent; position:static !important; overflow:visible; }
+  .staffHead #checkBox .verdict { font-size:14px; line-height:18px; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  body.has-view:not(.live-view) #last, body.has-view:not(.live-view) #staffMode { display:none; }
+  body.live-view #checkBox { display:none !important; }
+  /* fixed widths: a longer note name or another state never pushes the controls beside it */
+  #staffMode { flex:none !important; width:92px; padding:0 !important; justify-content:center; text-align:center; } #clearBtn, #liveBtn { flex:none !important; width:72px; padding:0 !important; }
+  /* no recording is started from Settings or the log, so REC does not cover their controls */
+  body[data-screen="settings"]:not(.recording) .fab, body[data-screen="log"]:not(.recording) .fab { display:none; }
+  #infoDlg .nameRow h3 { flex:1 1 auto; } #infoDlg #allSessBtn { margin-top:var(--s2); }
+
+  body[data-screen="main"] .staffCard { display:flex !important; flex-direction:column; flex:1 1 0 !important; min-height:0; }
+  body[data-screen="main"] #staffBox { flex:1 1 0; min-height:0; order:0 !important; display:flex; align-items:center; }
+  body[data-screen="main"] .staffHead { order:0 !important; flex:none; }
+
+  /* An open piece: title, staff, tools, score panel. The panel is always there with the same height. */
+  body.piece-open #pieceView > * { order:0 !important; }
+  .pieceTools, body.piece-open .pieceTools { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:var(--s2); }
+  .pieceTools #followBtn { min-width:0; white-space:nowrap; order:0 !important; }
+  .pieceTools .step { grid-column:1 / -1; width:auto; margin:0; } .pieceTools .step .cap { margin-right:auto; padding-left:var(--s2); font-size:14px; }
+  #metroSlot { display:flex; }
+  #followBtn.on { background:var(--surface2); color:var(--fg); }
+  body.piece-open #cmpBox { display:block !important; margin:var(--s2) 0 0; padding:var(--s2) !important; max-height:none; overflow:hidden; border-radius:var(--r-ctl); background:var(--surface2); }
+  .scoreHead { display:flex; align-items:center; gap:var(--s2); height:48px; }
+  body.piece-open #cmpBox .scoreHead .verdict { flex:1 1 0; min-width:0; margin:0; padding-left:var(--s1); font-size:15px; line-height:20px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .scoreHead button { background:var(--surface); }
+  #cmpBox .scoreTiles { display:grid; grid-template-columns:1.3fr repeat(4, 1fr); gap:var(--s1); margin:var(--s1) 0 0; }
+  #cmpBox .scoreTiles div { background:transparent; padding:0; height:44px; min-width:0; font-variant-numeric:tabular-nums; }
+  #cmpBox .scoreTiles b { font-size:18px; line-height:24px; } #cmpBox .scoreTiles .main b { color:var(--accent); }
+  #cmpBox .scoreTiles span { line-height:16px; display:block; }
+  .pieceLegend .w { color:var(--warn); }
+  .pieceActs { display:flex; gap:var(--s2); margin-top:var(--s3); } .pieceActs #cmpBtn { flex:1 1 auto; } .pieceActs #delPieceBtn { margin-left:var(--s2); }
+
+  @media not ((orientation:landscape) and (max-height:560px)) {
+    :root { --fab-size:56px; --fab-gap:12px; }
+    body[data-screen="main"] .staffCard { margin-bottom:var(--rec-bar) !important; }
+    #dock { width:max-content; right:auto !important; }
+    .clickRow { display:grid !important; grid-template-columns:1fr .9fr .9fr 1.25fr; } .clickRow .pill { min-width:0; padding:0 var(--s1) !important; justify-content:center; }
+    body:not([data-screen="main"]) .fab { left:auto; right:var(--s4); transform:none; } /* the texts beside it stay readable */
+    #followHint, #pieceInfo { padding-right:64px; }
+  }
+  @media (orientation:landscape) and (max-height:560px) {
+    :root { --fab-size:56px; }
+    body[data-screen="main"] #scrMain { display:flex; flex-direction:column; }
+    body[data-screen="main"] .staffCard { display:grid !important; grid-template-columns:minmax(0, 1fr) 250px; grid-template-rows:minmax(0, 1fr); column-gap:var(--s3); background:transparent; margin:0 0 var(--s2); overflow:visible; }
+    body[data-screen="main"] #staffBox { height:100%; }
+    body[data-screen="main"] header.top .staffHead { flex:1 1 0; min-width:0; overflow:hidden; }
+    #staffMode { width:80px; } #clearBtn, #liveBtn { width:64px; } header.top #last { flex:1 1 0; }
+    .panel { align-content:center; margin:0; grid-template-rows:36px 48px 48px; }
+    .recLine { line-height:18px; white-space:normal; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; align-self:end; }
+    #dock { display:none !important; }
+    .staffHead #checkBox .verdict { font-size:13px; line-height:16px; }
+    body.recording .staffCard { box-shadow:none; } body.recording #staffBox { box-shadow:0 0 0 2px var(--rec); }
+    body.piece-open .pieceTools { margin-top:0; }
+    body.piece-open #cmpBox { margin:0; padding:var(--s1) var(--s2) !important; } .scoreHead { height:44px; }
+    body.piece-open #cmpBox > .scoreHead { display:flex; } body.piece-open #cmpBox > .scoreTiles { display:grid; margin:0; } #cmpBox .scoreTiles div { height:40px; }
+    .pieceActs { margin:0; flex-wrap:wrap; }
+    /* the score panel sits right under Play-along, so it is whole on the first screen; From bar comes after it */
+    body.piece-open #pieceView { grid-template-columns:minmax(0, 1fr) minmax(0, 134px) 108px; }
+    body.piece-open #pieceView > * { grid-column:2 / -1; } body.piece-open #pieceView > #pieceBox { grid-column:1; }
+    body.piece-open .pieceTools { display:contents; }
+    body.piece-open .pieceTools #followBtn { grid-column:2; grid-row:1; } body.piece-open .pieceTools #metroSlot { grid-column:3; grid-row:1; }
+    body.piece-open #cmpBox { grid-row:2; } body.piece-open .pieceTools .step { grid-column:2 / -1; grid-row:3; }
+    body.piece-open #cmpBox .scoreHead .verdict { font-size:13px; line-height:16px; white-space:normal !important; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   }
 </style>
 </head>
@@ -707,40 +809,33 @@
 
 <main id="scrMain" data-screen="main">
 <section class="card staffCard" id="staffCard">
-  <div class="staffHead"><button id="staffMode" class="badge" type="button" aria-label="Staff mode. Tap for the colour key.">Live</button><div id="last" aria-live="polite"></div><button id="clearBtn" class="soft small" aria-label="Clear the live staff">Clear</button><button id="liveBtn" class="soft small" hidden>Back to live</button></div>
-  <div id="checkBox" class="checkBox" hidden></div>
+  <div class="staffHead"><button id="staffMode" class="badge" type="button" aria-label="Staff mode. Tap for the colour key.">Live</button><div id="last" aria-live="polite"></div><div id="checkBox" class="checkBox" hidden></div><button id="clearBtn" class="soft small" aria-label="Clear the live staff">Clear</button><button id="liveBtn" class="soft small" hidden>‹ Live</button></div>
   <div id="staffBox"><svg id="staff" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Grand staff with the notes"></svg></div>
-  <div id="playerCard" class="playerCard" hidden>
-    <div class="transport">
-      <button id="playBtn" class="playBtn" aria-label="Play">▶</button>
-      <span id="tNow" class="tm">0:00</span><input type="range" id="seek" min="0" max="1000" step="10" value="0" aria-label="Position"><span id="tEnd" class="tm">0:00</span>
+  <div id="panel" class="panel">
+    <div id="recLine" class="recLine" aria-hidden="true"></div>
+    <div id="strip" class="strip" role="slider" aria-label="Whole session overview. Tap or drag to move." tabindex="0">
+      <canvas id="stripCv"></canvas><div id="stripWin" class="stripWin"></div>
     </div>
-    <div class="seg" role="group" aria-label="What to play">
-      <button data-src="rec" aria-pressed="true">Recording</button>
-      <button data-src="synth" aria-pressed="false">Phone synth</button>
-      <button data-src="kbd" aria-pressed="false">Keyboard</button>
+    <input type="text" id="recName" aria-label="Session name" placeholder="Name of the next recording" maxlength="60" autocomplete="off">
+    <div id="playerCard" class="playerCard" hidden>
+      <div class="transport">
+        <button id="playBtn" class="playBtn" aria-label="Play">▶</button>
+        <span id="tNow" class="tm">0:00</span><input type="range" id="seek" min="0" max="1000" step="10" value="0" aria-label="Position"><span id="tEnd" class="tm">0:00</span>
+        <button id="moreBtn" class="soft" aria-label="Session details, sound, share and more actions">⋯</button>
+      </div>
     </div>
-  </div>
-  <div id="strip" class="strip" role="slider" aria-label="Whole session overview. Tap or drag to move." tabindex="0">
-    <canvas id="stripCv"></canvas><div id="stripWin" class="stripWin"></div>
+    <div id="playerMore" hidden>
+      <div class="seg" id="viewSeg" role="group" aria-label="Session view">
+        <button data-view="rhythm" aria-pressed="false">Rhythm</button><button data-view="timing" aria-pressed="false" aria-label="Timing check">Timing</button><button data-view="even" aria-pressed="false">Evenness</button>
+      </div>
+    </div>
   </div>
   <div id="recStatus" class="status muted sr"></div>
 </section>
-
-<div id="rail" class="rail">
-<div id="dash" class="dash">
-<section class="card" id="playerMore" hidden>
-  <div class="actRow"><button id="renameBtn" class="soft small" aria-label="Rename this session">✎</button><button id="shareBtn" class="small">Share</button><button id="moreBtn" class="soft small" aria-label="Session details and more actions">⋯</button><a id="allSessBtn" class="btnLike soft small" href="#/sessions/all" aria-label="All sessions">▤</a>
-    <div class="seg" id="viewSeg" role="group" aria-label="Session view">
-      <button data-view="rhythm" aria-pressed="false">Rhythm</button><button data-view="timing" aria-pressed="false" aria-label="Timing check">Timing</button><button data-view="even" aria-pressed="false">Evenness</button>
-    </div></div>
-</section>
-</div>
 <div id="dock" class="dock">
   <div id="metroCtl" class="metroCtl"><button id="metroGo" class="metroGo" aria-pressed="false" aria-label="Metronome off. Tap to start. Hold for the options.">♩<i id="beatLight" class="beatLight" aria-hidden="true"></i></button><button id="metroBtn" class="soft metroMore" aria-expanded="false" aria-controls="metroCard" aria-label="Metronome options">▾</button></div>
-  <input type="text" id="recName" aria-label="Session name" placeholder="Name" maxlength="60" autocomplete="off">
 </div>
-</div>
+</main>
 
 <section class="card metroPop" id="metroCard" hidden aria-label="Metronome options">
   <div class="popRow"><button id="metroPopGo" class="popGo" aria-pressed="false" aria-label="Start the metronome">▶</button><div class="step bpmStep"><button id="bpmDown" aria-label="Slower">−</button><input type="number" id="bpmIn" min="40" max="208" value="100" aria-label="Tempo in beats per minute"><button id="bpmUp" aria-label="Faster">+</button></div>
@@ -757,7 +852,6 @@
   <div class="beats" id="beatDots" aria-hidden="true"></div>
   <div id="metroStatus" class="metroStatus" role="status">Clicks to: both</div>
 </section>
-</main>
 
 <main id="scrSessions" data-screen="sessions" hidden>
   <nav class="crumbs" aria-label="Folder path"><a href="#/sessions">All folders</a><span id="crumbSep" hidden> › </span><span id="crumbFolder"></span></nav>
@@ -787,20 +881,21 @@
     <div id="pieceStatus" class="status muted"></div>
   </section>
   <section class="card" id="pieceView" hidden>
-    <div class="nameRow"><h3 id="pieceTitle"></h3>
-      <button id="cmpBtn" class="soft small" data-stops-follow="1">Compare…</button>
-      <button id="renamePieceBtn" class="soft small" aria-label="Rename this piece">✎</button>
-      <button id="delPieceBtn" class="danger small" aria-label="Delete this piece">Delete</button></div>
+    <div class="nameRow"><h3 id="pieceTitle"></h3></div>
+    <div id="pieceBox"><svg id="pieceSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The piece on a grand staff"></svg></div>
+    <div class="pieceTools">
+      <button id="followBtn" class="full" aria-pressed="false">▶ Play-along</button><span id="metroSlot"></span>
+      <div class="step" aria-label="Start bar"><span class="cap">From bar</span><button id="barDown" aria-label="Start one bar earlier">−</button><span id="fromBar">1</span><button id="barUp" aria-label="Start one bar later">+</button></div>
+    </div>
+    <div id="cmpBox" class="checkBox" aria-live="polite"></div>
+    <div class="pieceLegend"><span class="g">● right</span><span class="r">● wrong or extra key</span><span class="m">● missed</span><span class="w">late / early</span></div>
+    <div class="hint" id="followHint">Tap a bar to start there. With ♩ on, a note too far from the click counts as missed. The count starts at your first note, so take your time. The red button records the take too.</div>
     <div class="hint" id="pieceInfo"></div>
     <div id="pieceWarn"></div>
-    <div id="pieceBox"><svg id="pieceSvg" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="The piece on a grand staff"></svg></div>
-    <div id="cmpBox" class="checkBox" hidden aria-live="polite"></div>
-    <div class="pieceLegend"><span class="g">● right</span><span class="r">● wrong (played note in red)</span><span class="m">● missed</span><span>Tap a bar to start there.</span></div>
-    <div class="pieceTools">
-      <div class="step" aria-label="Start bar"><span class="cap">From bar</span><button id="barDown" aria-label="Start one bar earlier">−</button><span id="fromBar">1</span><button id="barUp" aria-label="Start one bar later">+</button></div>
-      <button id="followBtn" class="full" aria-pressed="false">▶ Play-along</button>
-    </div>
-    <div class="hint" id="followHint">Play-along: connect the keyboard, press Play-along and play. The cursor follows you. Tap the red button to record this take too.</div>
+    <div class="pieceActs">
+      <button id="cmpBtn" class="soft small" data-stops-follow="1">Compare a recording…</button>
+      <button id="renamePieceBtn" class="soft small" aria-label="Rename this piece">✎</button>
+      <button id="delPieceBtn" class="danger small" aria-label="Delete this piece">Delete</button></div>
   </section>
 </main>
 
@@ -839,6 +934,16 @@
       <button id="zoomOut" aria-label="Notes closer together">−</button><span id="zoomName">×0.75</span><button id="zoomIn" aria-label="Notes further apart">+</button></div>
   </section>
   <section class="card">
+    <h2>Practice</h2>
+    <label class="check"><input type="checkbox" id="awakeChk"> Keep the screen on while the page is open</label>
+    <div class="hint" id="awakeHint"></div>
+    <div class="lbl">Play-along with the metronome: how exact?</div>
+    <div class="seg" id="levelSeg" role="group" aria-label="How close to the click a note must be">
+      <button data-level="easy" aria-pressed="false">Easy</button><button data-level="normal" aria-pressed="true">Normal</button><button data-level="strict" aria-pressed="false">Strict</button>
+    </div>
+    <div class="hint" id="levelHint"></div>
+  </section>
+  <section class="card">
     <h2>Hands</h2>
     <select id="handMode" aria-label="How to choose the hand">
       <option value="split">Hand by split point</option>
@@ -864,10 +969,10 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261227-1227</span></footer>
+<footer class="ver">Version <span id="ver">20261227-2005</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
-<button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
+<button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime"></span></button>
 
 <dialog id="askDlg" class="dlg">
   <form method="dialog">
@@ -894,10 +999,16 @@
 <dialog id="infoDlg" class="dlg sheet">
   <div class="nameRow"><h3 id="playTitle"></h3><button id="infoClose" class="soft small" aria-label="Close">✕</button></div>
   <div class="hint" id="playInfo"></div>
+  <div class="lbl">Play the notes with</div>
+  <div class="seg" id="srcSeg" role="group" aria-label="What to play">
+    <button data-src="rec" aria-pressed="true">Recording</button><button data-src="synth" aria-pressed="false">Phone synth</button><button data-src="kbd" aria-pressed="false">Keyboard</button>
+  </div>
   <div class="rhyRow"><div id="rhythmInfo" class="hint"></div><button id="rhythmBtn" class="soft small" aria-label="Adjust tempo and meter">Rhythm…</button></div>
   <div class="hint" id="routeHint">With the cable in, the sound plays on the keyboard. Unplug the cable to hear it on the phone.</div>
   <div id="playStatus" class="status muted"></div>
   <div class="actions">
+    <button id="shareBtn">Share</button>
+    <button id="renameBtn" class="soft" aria-label="Rename this session">✎ Rename</button>
     <button id="saveMid" class="soft">Save notes (.mid)</button>
     <button id="saveSnd" class="soft">Save sound</button>
     <button id="saveJson" class="soft">Save data (.json)</button>
@@ -906,6 +1017,7 @@
     <button id="moveBtn" class="soft">▤ Move to folder</button>
     <button id="delBtn" class="danger">Delete</button>
   </div>
+  <a id="allSessBtn" class="btnLike soft" href="#/sessions/all">▤ All sessions</a>
   <div class="stats">
     <div><b id="elapsed">0:00</b><span>last take</span></div>
     <div><b id="noteCount">0</b><span>notes</span></div>
@@ -1417,11 +1529,15 @@ const say = (el, good, text) => {
   const sr = el.classList.contains('sr');
   el.textContent = text; el.className = 'status ' + (good === null ? 'muted' : good ? 'ok' : 'bad') + (sr ? ' sr' : '');
   if (!TOAST_IDS.has(el.id) || !text) return;
+  // Round 12: news goes to the fixed line under the staff; only errors open a toast. On an open piece the score panel tells the news.
+  if (good !== false && route.screen === 'main') { line(text); return; }
+  if (good !== false && (el.id === 'recStatus' || el.id === 'playStatus') && document.body.classList.contains('piece-open')) return;
   // The page does not scroll, so a status message shows as a toast under the top bar: 3 s, or 6 s for an error.
   const t = document.getElementById('toast'); t.textContent = text; t.className = 'toast ' + (good === false ? 'bad' : good ? 'ok' : ''); t.hidden = false;
   const sb = document.getElementById('staffBox').getBoundingClientRect(); if (sb.height > 60) { t.style.top = Math.round(sb.top + 8) + 'px'; t.style.left = shortLandscape() ? Math.round(sb.left + 8) + 'px' : ''; } // Q2: in landscape, aligned with the staff // round 11b: over the staff body, never over a control
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { t.hidden = true; }, good === false ? 6000 : 3000);
 };
+const line = text => { $('recLine').textContent = text; };
 const SVGNS = 'http://www.w3.org/2000/svg';
 // Settings live in localStorage ('piano-settings'); the defaults are in DEFAULT_SETTINGS (spacing ×0.75).
 const settings = loadSettings(localStorage.getItem('piano-settings'));
@@ -1484,20 +1600,8 @@ function drawLabel(parent, x, y, n, maxW, f = 1) { // f: size factor in staff un
 let staffSc = 1.15;
 const STAFF_CAP = 1.75; // round 11b: the live staff takes the height of the old dash band (bigger notes, fewer notes across) // round 11: the live staff grows into the free height; 1.35 leaves room for the metronome sheet under the strip
 const shortLandscape = () => window.matchMedia && matchMedia('(orientation:landscape) and (max-height:560px)').matches;
-// The main screen does not scroll: the staff gets the height that is left after the top bar, the staff card rows,
-// the dock and a minimum for the dash (portrait). In landscape the staff card has the full height under the top bar.
-const DASH_MIN = 62;
-function staffMaxPx() {
-  const card = $('staffCard'), box = $('staffBox');
-  if (!card.offsetParent) return 0;
-  const other = card.offsetHeight - box.offsetHeight; // badge row, verdict, transport, strip, status line, padding
-  const top = document.querySelector('header.top').offsetHeight;
-  if (shortLandscape()) return innerHeight - top - other - 8; // round 11: 8, so the drawing is never 4 px taller than its box (R4) // the transport sits in the right rail (absolute), not under the staff
-  const dock = $('dock'), dockH = dock.offsetHeight + (parseFloat(getComputedStyle(dock).marginBottom) || 0); // round 11: plus the REC bar under it
-  const pm = $('playerMore'), need = pm && !pm.hidden && pm.offsetParent ? pm.offsetHeight + (parseFloat(getComputedStyle(pm).marginBottom) || 0) + 12 : 0; // the review rows fit without an inner scroll
-  const dashMin = $('dash').offsetParent ? Math.max(DASH_MIN, need) : 0; // round 11b: no dash in live mode (portrait), the staff takes its height
-  return Math.max(110, innerHeight - top - other - dockH - dashMin - 12);
-}
+// Round 12: the staff box has a fixed place and height (CSS: it takes what the fixed rows leave), the same in live, recording and review.
+function staffMaxPx() { const box = $('staffBox'); return box.offsetParent ? Math.max(110, box.clientHeight) : 0; }
 function drawRest(g, x, staff, gl, color) {
   const y4 = yOf(staff, 4), a = { fill: color, stroke: 'none' };
   if (gl.base === 'whole') el('rect', Object.assign({ x: x - 5, y: yOf(staff, 6), width: 10, height: 3.5 }, a), g);
@@ -1547,7 +1651,7 @@ function drawStaff(cols, now, cursor, target, marks, again) {
   // Element height in px = staff part * scale + a fixed label room in px. The zoom k shrinks only the staff part.
   let framePx = 0;
   if (!target) {
-    const fTop = yOf('treble', 8) - (marks ? 40 : 34), fLabelTop = yOf('bass', 0) + 24, fA = fLabelTop - fTop;
+    const fTop = yOf('treble', 8) - 40, fLabelTop = yOf('bass', 0) + 24, fA = fLabelTop - fTop;
     framePx = fA * sc + LAB_ROOM_PX;
     const k = Math.min(1, fA / (labelTop - top));
     if (k >= 0.999) { top = fTop; labelTop = fLabelTop; }
@@ -1746,7 +1850,7 @@ function render() {
   cancelAnimationFrame(liveAnim);
   if (staffMode === 'play') {
     const v = viewAt(player.cols, player.T);
-    const r = drawStaff(v, player.T, true, null, player.marks);
+    const r = drawStaff(v, player.T, !player.hold, null, player.hold ? null : player.marks); // hold: right after Stop the staff stays as you played it
     if (v.length) showLast(v[v.length - 1].notes); else $('last').textContent = '';
     const dur = player.s ? player.s.durationMs : 1;
     const truncated = v.length && player.cols.length && v[0] !== player.cols[0] && v[0].t0 > player.cols[0].t0;
@@ -1769,13 +1873,14 @@ function render() {
 function updateLiveBtn() {
   $('liveBtn').hidden = !(staffMode === 'play' || liveEnd != null);
   $('clearBtn').hidden = staffMode === 'play'; // in live mode Clear is always next to the staff
-  $('liveBtn').textContent = staffMode === 'play' ? 'Back to live' : 'Back to now';
+  $('liveBtn').textContent = staffMode === 'play' ? '‹ Live' : '‹ Now';
 }
 function setStaffMode(mode) {
   staffMode = mode;
   if (mode === 'play') liveEnd = null;
   const b = $('staffMode');
   b.className = 'badge' + (rec ? ' rec' : mode === 'play' ? ' play' : '');
+  document.body.classList.toggle('live-view', mode === 'live');
   b.textContent = rec ? '● Rec' : mode === 'play' ? 'Playback' : 'Live';
   updateLiveBtn();
   render();
@@ -1815,6 +1920,7 @@ function onMessage(e) {
   if (status === 0xFA || status === 0xFB) { $('transport').textContent = status === 0xFA ? 'playing (Start)' : 'playing (Continue)'; log(status === 0xFA ? 'START (FA)' : 'CONTINUE (FB)'); return; }
   if (status === 0xFC) { $('transport').textContent = 'stopped (Stop)'; log('STOP (FC)'); return; }
   if (status >= 0xF0) return;
+  active();
   if (rec) { rec.events.push({ t: t - rec.t0, d }); }
   const kind = applyMidi(liveCols, d, t, opts, liveState);
   if (!rec && liveCols.length > 400) liveCols = liveCols.slice(-200); // while recording, keep every column for the strip
@@ -1947,26 +2053,52 @@ function bestMime() {
   if (!window.MediaRecorder) return null;
   return ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/mp4'].find(m => MediaRecorder.isTypeSupported(m)) || '';
 }
-let wakeLock = null, tickTimer = null;
-async function lockScreen() { try { if ('wakeLock' in navigator) wakeLock = await navigator.wakeLock.request('screen'); } catch (_) { wakeLock = null; } }
+// The page holds the screen on while it is open (round 12). It lets go after AWAKE_IDLE_MS with no key and no touch,
+// so a forgotten phone still goes to sleep. The system can take the lock back (battery saver, another app): then the page asks again.
+const AWAKE_IDLE_MS = 20 * 60000;
+const awake = { want: localStorage.getItem('piano-awake') !== 'off', lock: null, asking: false, last: performance.now(), error: '' };
+let tickTimer = null;
+const awakeNeeded = () => rec || metro.on || player.playing || (awake.want && performance.now() - awake.last < AWAKE_IDLE_MS);
+async function lockScreen() {
+  if (awake.lock || awake.asking || document.visibilityState !== 'visible' || !('wakeLock' in navigator)) { showAwake(); return; }
+  awake.asking = true;
+  try {
+    const l = await navigator.wakeLock.request('screen'); awake.lock = l; awake.error = '';
+    l.addEventListener('release', () => { if (awake.lock === l) awake.lock = null; showAwake(); });
+  } catch (err) { awake.error = err.message || String(err); }
+  awake.asking = false; showAwake();
+}
+function unlockScreen() { if (awake.lock && !awakeNeeded()) { const l = awake.lock; awake.lock = null; l.release().catch(() => {}); } showAwake(); }
+function checkAwake() { if (awakeNeeded()) lockScreen(); else unlockScreen(); }
+function active() { const was = awake.last; awake.last = performance.now(); if (!awake.lock && awake.last - was > 1000) checkAwake(); }
+function showAwake() {
+  $('awakeChk').checked = awake.want;
+  $('awakeHint').textContent = !('wakeLock' in navigator) ? 'This browser cannot keep the screen on.'
+    : awake.lock ? 'The screen stays on now. It may go off after 20 minutes with no key and no touch.'
+    : awake.want && awake.error ? 'The phone did not allow it (battery saver?): ' + awake.error
+    : awake.want ? 'The screen stays on when the page is in front.' : 'Off: the screen stays on only while you record or the metronome runs.';
+}
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
-  if (rec || metro.on) lockScreen();
+  awake.last = performance.now(); checkAwake();
   if (metro.on && metro.ctx) metro.ctx.resume();
 });
-function unlockScreen() { if (wakeLock && !rec && !metro.on) { wakeLock.release().catch(() => {}); wakeLock = null; } }
+for (const ev of ['pointerdown', 'keydown']) document.addEventListener(ev, active, { capture: true, passive: true });
+$('awakeChk').onchange = e => { awake.want = e.target.checked; localStorage.setItem('piano-awake', awake.want ? 'on' : 'off'); checkAwake(); };
 function setFab(on) {
   $('fab').classList.toggle('on', on);
   $('fab').setAttribute('aria-label', on ? 'Stop recording' : 'Record');
-  $('fabTime').textContent = on ? '0:00' : 'REC';
+  $('fabTime').textContent = on ? '0:00' : '';
 }
 
 async function startRec() {
   stopPlay();
-  if (route.screen !== 'main' && !(route.screen === 'pieces' && pz.on)) location.hash = '#/'; // a play-along take records on the piece screen
+  const onPiece = route.screen === 'pieces' && !!route.piece && !!pz.piece; // REC on an open piece stays there and records a play-along take
+  if (route.screen !== 'main' && !onPiece) location.hash = '#/';
   const created = new Date();
   rec = { id: created.getTime(), created, t0: performance.now(), events: [], clock: [], chunks: [], audioStartMs: null, recorder: null, mime: null, metro: null, countIn: metro.countIn };
   if ((metro.recClick || metro.countIn) && !metro.on) metroStart(true); // Record starts the click; with Count-in its first bar is the count-in
+  if (onPiece) startFollow();
   const cur = rec; // the last chunk arrives after Stop clears rec
   if (micStream && window.MediaRecorder) {
     const mime = bestMime();
@@ -1982,17 +2114,18 @@ async function startRec() {
   if (!$('recName').value.trim()) $('recName').placeholder = defaultName(created);
   setStaffMode('live');
   say($('recStatus'), null, rec.recorder ? 'Recording notes and sound.' : 'Recording notes only. Tap Mic first to record the sound too.');
-  window.scrollTo({ top: 0, behavior: 'smooth' }); // the staff is the first card; it also sticks under the top bar while recording
   tickTimer = setInterval(() => {
     const t = formatTime(performance.now() - cur.t0);
     const nn = countNotes(cur.events);
-    $('elapsed').textContent = t; $('fabTime').textContent = t + ' · ' + nn; $('noteCount').textContent = nn; // time and notes in the REC button
+    $('elapsed').textContent = t; $('fabTime').textContent = t; $('noteCount').textContent = nn;
+    line((cur.recorder ? 'Recording notes and sound' : 'Recording notes only (Mic is off)') + ' · ' + nn + ' notes');
     if (staffMode === 'live' && rec) render(); // the strip grows with the time
   }, 250);
   await lockScreen();
 }
 async function stopRec() {
   const r = rec; rec = null;
+  const along = pz.on && pz.cur && route.screen === 'pieces' ? pz.cur : null;
   clearInterval(tickTimer);
   const endMs = performance.now() - r.t0;
   if (r.recorder && r.recorder.state !== 'inactive') await new Promise(res => { r.recorder.onstop = res; r.recorder.stop(); });
@@ -2007,14 +2140,13 @@ async function stopRec() {
     audio: r.chunks.length ? new Blob(r.chunks, { type: r.mime }) : null, audioMime: r.mime, audioStartMs: r.audioStartMs,
     midiAfterAudioMs: firstMidiMs !== null && r.audioStartMs !== null ? firstMidiMs - r.audioStartMs : null
   };
-  const along = pz.on && pz.cur && route.screen === 'pieces' ? pz.cur : null;
-  if (along) { s.pieceId = along.id; if (!$('recName').value.trim()) s.name = along.name + ' ' + defaultName(r.created).slice(5); }
-  if (r.metro && r.metro.clicks.length) s.metronome = { bpm: r.metro.bpm, meter: r.metro.meter, clicks: r.metro.clicks, firstDownbeatMs: r.metro.firstDownbeatMs, countIn: r.metro.countIn };
-  $('recName').value = ''; $('recName').placeholder = 'Name';
+  if (along) { s.pieceId = along.id; if (pz.doneT != null) s.pieceEndMs = pz.doneT + DONE_MS - r.t0; if (!$('recName').value.trim()) s.name = along.name + ' ' + defaultName(r.created).slice(5); }
+  if (r.metro && r.metro.clicks.length) s.metronome = { bpm: r.metro.bpm, meter: r.metro.meter, clicks: r.metro.clicks, firstDownbeatMs: r.metro.firstDownbeatMs, countIn: r.metro.countIn, lagMs: r.metro.lagMs };
+  $('recName').value = ''; $('recName').placeholder = 'Name of the next recording';
   try { await dbPut(s); say($('recStatus'), true, 'Saved "' + s.name + '" · ' + formatTime(endMs) + ' · ' + s.noteCount + ' notes'); }
   catch (err) { say($('recStatus'), false, 'Could not save in the browser: ' + err.message + '. Use the save buttons now.'); }
   sessions.unshift(s);
-  selectSession(s);
+  selectSession(s, true);
   if (along) compareSession(s); // the Compare view of the take, on the piece screen
 }
 function toggleRec() {
@@ -2038,7 +2170,7 @@ function clockT() {
 function rebuildPlayCols() { if (player.s) player.cols = columnsFromEvents(player.s.events, opts, player.s.durationMs); strip.key = null; }
 function updateSrcButtons() {
   const s = player.s;
-  for (const b of document.querySelectorAll('#playerCard .seg button')) {
+  for (const b of document.querySelectorAll('#srcSeg button')) {
     const src = b.dataset.src;
     b.setAttribute('aria-pressed', String(src === player.src));
     b.disabled = (src === 'rec' && !(s && s.audio)) || (src === 'kbd' && !midiOut);
@@ -2063,9 +2195,11 @@ function showPlayerHead() {
   $('playTitle').textContent = s.name;
   $('playInfo').textContent = sessionInfo(s) + ' · ' + folderName(s.folder);
 }
-function selectSession(s) {
+// atEnd: right after Stop. The staff keeps the last notes where they are; ▶ starts from the beginning.
+function selectSession(s, atEnd) {
   stopPlay();
-  player.s = s; player.T = 0;
+  player.s = s; player.T = atEnd ? s.durationMs : 0; player.hold = !!atEnd;
+  if (!atEnd) line(s.name);
   player.tl = buildTimeline(s.events, s.durationMs);
   player.evs = s.events.filter(e => isChannelMsg(e.d)).map((e, i) => ({ t: e.t, d: e.d, i })).sort((a, b) => a.t - b.t || a.i - b.i);
   rebuildPlayCols();
@@ -2138,6 +2272,7 @@ function schedule() {
 async function startPlay() {
   const p = player;
   if (!p.s) return;
+  p.hold = false;
   if (p.T >= p.s.durationMs - 50) p.T = 0;
   if (p.src === 'kbd' && !midiOut) { say($('playStatus'), false, 'Connect the keyboard first.'); return; }
   p.playing = true; $('playBtn').textContent = '❚❚'; $('playBtn').setAttribute('aria-label', 'Pause');
@@ -2192,9 +2327,9 @@ function seekTo(T) {
   if (was) startPlay();
 }
 $('playBtn').onclick = () => { if (player.playing) stopPlay(); else startPlay(); };
-$('seek').oninput = e => { if (player.playing) stopPlay(); player.T = Number(e.target.value); $('tNow').textContent = formatTime(player.T); setStaffMode('play'); };
+$('seek').oninput = e => { player.hold = false;if (player.playing) stopPlay(); player.T = Number(e.target.value); $('tNow').textContent = formatTime(player.T); setStaffMode('play'); };
 $('seek').onchange = e => seekTo(Number(e.target.value));
-for (const b of document.querySelectorAll('#playerCard .seg button')) b.onclick = () => {
+for (const b of document.querySelectorAll('#srcSeg button')) b.onclick = () => {
   const was = player.playing; stopPlay(); player.src = b.dataset.src; updateSrcButtons(); say($('playStatus'), null, ''); if (was) startPlay();
 };
 $('liveBtn').onclick = () => {
@@ -2514,7 +2649,7 @@ function metroClick(when, level, perf = metro.perf0 + (when - metro.ctx0) * 1000
   }
   metro.log.push(perf); if (metro.log.length > 64) metro.log.shift();
   if (rec) {
-    if (!rec.metro) rec.metro = { bpm: metro.bpm, meter: metro.meter, clicks: [], firstDownbeatMs: null, countIn: !!rec.countIn, downbeats: 0 };
+    if (!rec.metro) rec.metro = { bpm: metro.bpm, meter: metro.meter, clicks: [], firstDownbeatMs: null, countIn: !!rec.countIn, downbeats: 0, lagMs: clickLag() };
     const ms = Math.round((perf - rec.t0) * 10) / 10;
     rec.metro.clicks.push(ms);
     if (level === 2) {
@@ -2578,12 +2713,13 @@ function metroStart(byRec) {
   if (metro.midi && !midiOut && navigator.requestMIDIAccess) Promise.race([connectMidi(), new Promise(r => setTimeout(r, 500))]).then(begin);
   else begin();
 }
+function metroToggle() { if (metro.on) { metroStop(); followMetro(false); } else { metroStart(false); followMetro(true); } }
 function metroStop() {
   metro.on = false; metro.byRec = false; metro.stalled = false; clearInterval(metro.timer);
   [...$('beatDots').children].forEach(d => d.classList.remove('on'));
   unlockScreen(); updateMetroUi();
 }
-function setBpm(b) { metro.bpm = clampBpm(b); saveMetro(); updateMetroUi(); }
+function setBpm(b) { const was = metro.bpm; metro.bpm = clampBpm(b); saveMetro(); updateMetroUi(); if (metro.bpm !== was && metro.on) followMetro(true); }
 function updateMetroStatus() {
   const st = $('metroStatus'), kbdMissing = metro.midi && !midiOut;
   const to = metro.sound && metro.midi && midiOut ? 'both' : metro.midi && midiOut ? 'keyboard' : metro.sound ? 'phone' : 'nowhere (turn on Phone or Keyboard)';
@@ -2614,14 +2750,14 @@ function placeMetroCard() {} // round 11: the options open as a bottom sheet (CS
 function showMetroCard(open) { $('metroCard').hidden = !open; $('metroBtn').setAttribute('aria-expanded', String(open)); $('metroBtn').classList.toggle('on', open); if (open) placeMetroCard(); }
 $('metroBtn').onclick = e => { e.stopPropagation(); showMetroCard($('metroCard').hidden); };
 $('metroClose').onclick = () => showMetroCard(false);
-$('metroPopGo').onclick = () => { if (metro.on) metroStop(); else metroStart(false); };
+$('metroPopGo').onclick = metroToggle;
 document.addEventListener('click', e => { if (!$('metroCard').hidden && !e.target.closest('#metroCard, #metroCtl')) showMetroCard(false); });
 // ♩: a tap starts or stops the click; a hold of 500 ms opens the options and does not start the click.
 const metroHold = { timer: 0, fired: false };
 $('metroGo').addEventListener('pointerdown', () => { metroHold.fired = false; clearTimeout(metroHold.timer); metroHold.timer = setTimeout(() => { metroHold.fired = true; showMetroCard(true); }, 500); });
 for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('metroGo').addEventListener(ev, () => clearTimeout(metroHold.timer));
 $('metroGo').addEventListener('contextmenu', e => e.preventDefault());
-$('metroGo').onclick = () => { if (metroHold.fired) { metroHold.fired = false; return; } if (metro.on) metroStop(); else metroStart(false); };
+$('metroGo').onclick = () => { if (metroHold.fired) { metroHold.fired = false; return; } metroToggle(); };
 $('bpmDown').onclick = () => setBpm(metro.bpm - 1);
 $('bpmUp').onclick = () => setBpm(metro.bpm + 1);
 $('bpmIn').onchange = () => setBpm(Number($('bpmIn').value) || metro.bpm);
@@ -2631,7 +2767,7 @@ $('tapBtn').onclick = () => {
   metro.taps.push(now); if (metro.taps.length > 8) metro.taps.shift();
   const b = tapTempo(metro.taps); if (b) setBpm(b);
 };
-for (const b of document.querySelectorAll('#meterSeg button')) b.onclick = () => { metro.meter = b.dataset.meter; saveMetro(); updateMetroUi(); };
+for (const b of document.querySelectorAll('#meterSeg button')) b.onclick = () => { metro.meter = b.dataset.meter; saveMetro(); updateMetroUi(); if (metro.on) followMetro(true); };
 $('accentChk').onchange = e => { metro.accent = e.target.checked; saveMetro(); };
 $('countInChk').onchange = e => { metro.countIn = e.target.checked; saveMetro(); };
 $('clickRecChk').onchange = e => { metro.recClick = e.target.checked; saveMetro(); };
@@ -2752,7 +2888,7 @@ $('checkBox').onclick = e => { if (e.target.closest('[data-act="info"]')) $('che
 $('checkFull').onclick = e => { if (e.target.closest('[data-act="rhythm"]')) { $('checkDlg').close(); $('rhythmBtn').click(); } };
 $('checkClose').onclick = () => $('checkDlg').close();
 $('staffMode').onclick = () => say($('recStatus'), null, 'Colours: blue = right hand, orange = left hand. ▬ = held note, ▭ = pedal.');
-for (const b of document.querySelectorAll('#viewSeg button')) b.onclick = () => { player.view = player.view === b.dataset.view ? null : b.dataset.view; showChecks(); render(); };
+for (const b of document.querySelectorAll('#viewSeg button')) b.onclick = () => { player.view = player.view === b.dataset.view ? null : b.dataset.view; player.hold = false; showChecks(); render(); };
 
 // ---------- MusicXML (musicxml.js) ----------
 $('saveXml').onclick = () => {
@@ -2822,15 +2958,14 @@ function noteColor(n) {
   if (!m || !m.status) return n.hand === 'right' ? 'var(--rh)' : 'var(--lh)';
   return m.status === 'played' ? 'var(--ok)' : m.status === 'wrong' ? 'var(--bad)' : MISSED;
 }
-// Piece staff scale: 1.15, smaller when the screen is short, so the staff and its controls fit without a page scroll.
+// Piece staff scale. Landscape: the staff fits the screen under the top bar. Portrait: title, staff, tools and score panel
+// fit above the REC button. The heights of those rows are fixed, so the staff never changes size while you play.
 function pieceScale(height) {
   const view = $('pieceView'); if (view.hidden) return 1.15;
-  const h = el => el && !el.hidden ? el.offsetHeight : 0;
-  // Keep the title row, the summary (or room for it), the tools and the legend on screen; the hints may scroll in the card.
-  const rows = h(view.querySelector('.nameRow')) + Math.max(h($('cmpBox')), 50) + h(view.querySelector('.pieceTools')) + h(view.querySelector('.pieceLegend')) + 34;
-  // round 11c Q1: the piece view uses page scroll, so in landscape the staff fits the screen under the top bar (not the view box)
-  const free = shortLandscape() ? innerHeight - document.querySelector('header.top').offsetHeight - 28 : view.clientHeight - rows;
-  return Math.max(0.5, Math.min(1.15, free / height));
+  const top = document.querySelector('header.top').offsetHeight;
+  if (shortLandscape()) return Math.max(0.5, Math.min(1.15, (innerHeight - top - 28) / height));
+  const rows = view.querySelector('.nameRow').offsetHeight + view.querySelector('.pieceTools').offsetHeight + $('cmpBox').offsetHeight;
+  return Math.max(0.8, Math.min(1.35, (innerHeight - top - rows - 124) / height));
 }
 function drawPiece() {
   const svg = $('pieceSvg'), p = pz.piece; if (!p) return;
@@ -2899,6 +3034,7 @@ function drawPiece() {
         px = tx2;
       }
       const m = markOf(n);
+      if (m && m.off) { const t = el('text', { x: hx, y: staff === 'treble' ? yOf('treble', 8) - 18 : yOf('bass', 0) + 22, 'text-anchor': 'middle', 'font-size': 9.5, 'font-weight': 700, fill: 'var(--warn)', class: 'offLab' }, g); t.textContent = m.off; }
       if (m && m.status === 'wrong') { const t = el('text', { x: hx, y: staff === 'treble' ? yOf('treble', 8) - 18 : yOf('bass', 0) + 22, 'text-anchor': 'middle', 'font-size': 8.5, 'font-weight': 700, fill: 'var(--bad)', class: 'wrongLab' }, g); t.textContent = pitchName(m.playedMidi, opts.names) + octaveOf(m.playedMidi); }
       heads.push({ x: hx, y, color });
       prev = s.pos; shiftPrev = shift;
@@ -2918,6 +3054,15 @@ function drawPiece() {
     if (!r.type) continue;
     drawRest(rg, L.xOf(r.posQ), r.staff === 1 ? 'treble' : 'bass', { base: r.type === '16th' || r.type === '32nd' ? '16th' : r.type, dotted: r.dots > 0 }, 'var(--muted)');
   }
+  // Extra presses (also a wrong key that you then corrected): a small red head at the pitch you pressed, just before the note it came at.
+  const seen = new Map();
+  for (const ex of (pz.result && pz.result.extras) || []) {
+    const near = p.notes[ex.near]; if (!near || ex.posQ == null) continue;
+    const key = ex.posQ + '|' + near.staff, k = seen.get(key) || 0; if (k > 3) continue; seen.set(key, k + 1);
+    const s = pieceStaffPos({ staff: near.staff, clef: near.clef, octave: octaveOf(ex.midi), step: LETTERS[ex.midi % 12][0] }), y = yOf(s.staff, s.pos), x = L.xOf(ex.posQ) - 9 - k * 6;
+    el('ellipse', { cx: x, cy: y, rx: 3.6, ry: 2.8, transform: `rotate(-20 ${x} ${y})`, fill: 'var(--bad)', class: 'extraHead', 'data-midi': ex.midi }, g);
+    if (SHARP[ex.midi % 12]) el('text', { x: x - 4, y: y + 3, 'text-anchor': 'end', 'font-size': 9, 'font-weight': 700, fill: 'var(--bad)' }, g).textContent = '♯';
+  }
   // The cursor: where the next note to play is.
   const cur = pz.result && pz.result.cursor;
   if (pz.on || cur) {
@@ -2925,7 +3070,16 @@ function drawPiece() {
     const x = L.xOf(q) - 9;
     el('line', { x1: x, x2: x, y1: yOf('treble', 8) - 14, y2: yOf('bass', 0) + 14, stroke: 'var(--accent)', 'stroke-width': 2.5, 'stroke-linecap': 'round', id: 'pcursor' }, svg);
     if (pz.result && pz.result.unmatchedTail) el('circle', { cx: x, cy: yOf('treble', 8) - 18, r: 4, fill: 'var(--bad)', id: 'pending' }, svg);
-    if (pz.on) { const box = $('pieceBox'), want = x * sc - box.clientWidth * 0.35; if (Math.abs(box.scrollLeft - want) > box.clientWidth * 0.25) box.scrollLeft = Math.max(0, want); }
+    if (pz.on) { // page turn: the staff stands still until the cursor comes near the edge, then it moves on once
+      const box = $('pieceBox'), w = box.clientWidth, from = pz.turn ?? box.scrollLeft, at = x * sc - from;
+      if (at < 0 || at > w * 0.82) {
+        const to = Math.max(0, Math.min(box.scrollWidth - w, Math.round(x * sc - w * 0.12)));
+        if (Math.abs(to - from) > 4) {
+          pz.turn = to; clearTimeout(pz.turnT); pz.turnT = setTimeout(() => { pz.turn = null; }, 700);
+          box.scrollTo({ left: to, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        }
+      }
+    }
   }
 }
 $('pieceSvg').onclick = e => {
@@ -2966,7 +3120,7 @@ function renderPieces() {
   if (route.screen !== 'pieces') return;
   const rec = route.piece ? pz.list.find(p => String(p.id) === route.piece) : null;
   $('pieceLib').hidden = !!rec; $('pieceView').hidden = !rec; $('photoCard').hidden = !!rec;
-  document.body.classList.toggle('piece-open', !!rec);
+  document.body.classList.toggle('piece-open', !!rec); placeHead();
   if (!rec) {
     if (pz.on) stopFollow();
     renderPhotoList();
@@ -2978,7 +3132,7 @@ function renderPieces() {
   }
   if (!pz.cur || pz.cur.id !== rec.id) {
     if (pz.on) stopFollow();
-    pz.cur = rec; pz.result = null; pz.cmp = null; pz.startBar = 1; $('cmpBox').hidden = true; $('fromBar').textContent = '1';
+    pz.cur = rec; pz.result = null; pz.cmp = null; pz.startBar = 1; $('fromBar').textContent = '1'; $('pieceBox').scrollLeft = 0; showScore(null, READY);
     try { pz.piece = modelOf(rec); } catch (err) { pz.piece = null; $('pieceInfo').textContent = 'This piece cannot be read: ' + err.message; $('pieceSvg').textContent = ''; return; }
   }
   $('pieceTitle').textContent = rec.name;
@@ -3116,47 +3270,77 @@ async function addPhotoPiece(e, btn) {
 }
 
 // Play-along: live score following of the key presses from the keyboard.
+const READY = 'Press Play-along, then play.', DONE_MS = 2000;
+let clickLevelName = ['easy', 'normal', 'strict'].includes(localStorage.getItem('piano-click-level')) ? localStorage.getItem('piano-click-level') : 'normal';
 function liveTempo() { return metro.on ? quarterBpm(metro.bpm, metro.meter) : null; }
+// The phone click sounds later than its time by the output delay of the phone; the keyboard click does not.
+function clickLag() { return metro.midi && midiOut ? 0 : Math.round(Math.min(0.25, (metro.ctx && metro.ctx.outputLatency) || 0) * 1000); }
+const clickOf = (bpm, meter, phaseMs) => ({ stepMs: clickMs(bpm, meter), stepQ: /\/8$/.test(meter) ? 0.5 : 1, phaseMs, level: clickLevelName });
+// The click that judges the live playing, or null. A click that only gives the count-in does not judge.
+function liveClick() { return metro.on && metro.next && !(metro.byRec && !metro.recClick) ? clickOf(metro.bpm, metro.meter, metro.next + clickLag()) : null; }
+// The click of a recorded take: it must run during the playing, at one tempo.
+function sessionClick(s, played) {
+  const m = s.metronome; if (!m || !m.bpm || !m.clicks || m.clicks.length < 3 || !played.length) return null;
+  const c = m.clicks, last = c[c.length - 1], ck = clickOf(m.bpm, m.meter, last + (m.lagMs || 0));
+  return last > played[0].t + 2 * ck.stepMs && Math.abs(last - c[c.length - 2] - ck.stepMs) < 5 ? ck : null;
+}
 function startFollow() {
   if (!pz.piece) return;
-  pz.on = true; pz.cmp = null;
+  clearTimeout(pz.doneTimer);
+  pz.on = true; pz.cmp = null; pz.doneT = null; pz.turn = null;
   pz.follow = new Follow.Follower(pz.piece, { startBar: pz.startBar, bpm: liveTempo() });
   pz.result = null;
-  $('followBtn').classList.add('on'); $('followBtn').setAttribute('aria-pressed', 'true'); $('followBtn').textContent = '■ Stop play-along';
-  $('cmpBox').hidden = false; $('cmpBox').innerHTML = '<div class="verdict hintLine">Play from bar ' + pz.startBar + '. The cursor follows you.</div>';
-  if (!midiAccess) $('cmpBox').innerHTML += '<div class="bad">Tap Keyboard at the top first.</div>';
+  $('followBtn').classList.add('on'); $('followBtn').setAttribute('aria-pressed', 'true'); $('followBtn').textContent = '■ Stop';
+  showScore(null, !midiAccess ? 'Tap Keyboard at the top first.' : metro.on ? 'Start when you are ready.' : 'Play from bar ' + pz.startBar + '.', !midiAccess);
   drawPiece();
 }
 function stopFollow() {
+  clearTimeout(pz.doneTimer); cancelAnimationFrame(followDraw);
   pz.on = false;
   $('followBtn').classList.remove('on'); $('followBtn').setAttribute('aria-pressed', 'false'); $('followBtn').textContent = '▶ Play-along';
-  if (pz.result && pz.result.total.total) showCompare(pz.result, 'Play-along'); else if (!pz.cmp) $('cmpBox').hidden = true;
+  if (pz.result && pz.result.total.total) showCompare(pz.result, 'Play-along'); else if (!pz.cmp) showScore(null, READY);
   drawPiece();
 }
 $('followBtn').onclick = () => { if (pz.on) stopFollow(); else startFollow(); };
+// ♩ during a play-along. On (or another tempo): the count starts again and waits for your first note. Off: the run ends with its score.
+function followMetro(on) {
+  if (!pz.on || rec) return;
+  if (on || !pz.follow.played.length) startFollow(); else stopFollow();
+}
 let followDraw = 0;
 function followNote(midi, t) {
-  if (!pz.on || !pz.follow) return;
+  if (!pz.on || !pz.follow || (pz.doneT != null && t > pz.doneT + DONE_MS)) return; // what you play after the end does not change the score
+  const ck = liveClick(); if (ck) { pz.follow.o.click = ck; pz.follow.o.bpm = liveTempo(); }
   pz.result = pz.follow.push(midi, t);
+  if (pz.doneT == null && pz.result.cursor && pz.result.cursor.done) {
+    pz.doneT = t;
+    if (!rec) pz.doneTimer = setTimeout(() => { if (pz.on && !rec) stopFollow(); }, DONE_MS);
+  }
   cancelAnimationFrame(followDraw);
   followDraw = requestAnimationFrame(() => { drawPiece(); showLiveScore(); });
 }
+// The score panel under the tools: always there, always the same height. A score is rounded down, so 100% is a run with no mistake.
+const pct = v => v == null ? '–' : Math.floor(v) + '%';
+function showScore(r, text, bad) {
+  const t = r && r.total, tile = (v, l, c) => '<div class="' + (c || '') + '"><b>' + v + '</b><span>' + l + '</span></div>';
+  $('cmpBox').innerHTML = '<div class="scoreHead"><div class="verdict' + (bad ? ' bad' : '') + '">' + escH(text) + '</div><button id="cmpMore" class="soft small"' + (r && !pz.on ? '' : ' disabled') + '>Details</button></div><div class="scoreTiles">' +
+    tile(t ? pct(t.score) : '–', 'score', 'main') + tile(t ? t.played : '–', 'right') + tile(t ? t.wrong : '–', 'wrong') + tile(t ? t.missed : '–', 'missed') + tile(t ? r.extras.length : '–', 'extra') + '</div>';
+}
+$('cmpBox').onclick = e => { if (e.target.closest('#cmpMore') && pz.full) { $('checkFull').innerHTML = pz.full; $('checkDlg').showModal(); } };
 function showLiveScore() {
-  const r = pz.result; if (!r) return;
-  const c = r.cursor;
-  $('cmpBox').hidden = false;
-  $('cmpBox').innerHTML = '<div class="verdict">Bar ' + (c ? c.bar : 1) + (c && c.done ? ' · the end' : '') + '</div><div>Right ' + r.total.played + ' · wrong ' + r.total.wrong + ' · missed ' + r.total.missed + ' · extra ' + r.extras.length + '</div>';
+  const r = pz.result; if (!r || !pz.on) return;
+  showScore(r, r.cursor && r.cursor.done ? 'The end' : 'Bar ' + (r.cursor ? r.cursor.bar : 1));
 }
 // Compare view: the marks, the score per hand, the worst bars, the tempo and the timing.
 function showCompare(r, what) {
-  if (document.body.classList.contains('piece-open')) $('pieceView').scrollTop = 0; // the summary sits above the staff: bring it back on screen
-  const pc = v => v == null ? '–' : Math.round(v) + '%';
+  const pc = pct;
   const tile = (v, l) => '<div><b>' + v + '</b><span>' + l + '</span></div>';
-  let h = '<div class="verdict">' + escH(what) + ': ' + pc(r.total.pct) + ' right · RH ' + pc(r.hands.right.pct) + ' · LH ' + pc(r.hands.left.pct) + '</div>';
-  h += '<div class="scoreTiles">' + tile(pc(r.total.pct), 'all notes') + tile(pc(r.hands.right.pct), 'right hand') + tile(pc(r.hands.left.pct), 'left hand') + '</div>';
+  let h = '<div class="verdict">' + escH(what) + ': ' + pc(r.total.score) + ' · RH ' + pc(r.hands.right.score) + ' · LH ' + pc(r.hands.left.score) + '</div>';
+  h += '<div class="scoreTiles">' + tile(pc(r.total.score), 'all notes') + tile(pc(r.hands.right.score), 'right hand') + tile(pc(r.hands.left.score), 'left hand') + '</div>';
   h += '<table>' + cellRow(['', 'notes', 'right', 'wrong', 'missed'], true) +
     [['Right hand', r.hands.right], ['Left hand', r.hands.left], ['All', r.total]].filter(x => x[1].total).map(([n, x]) => cellRow([n, x.total, x.played, x.wrong, x.missed])).join('') + '</table>';
-  h += '<div>Extra notes (not in the piece): ' + r.extras.length + '.</div>';
+  h += '<div>Extra keys (not in the piece, or a wrong key that you then corrected): ' + r.extras.length + '. Each one lowers the score.</div>';
+  if (r.click) h += '<div>With the metronome: ' + (r.total.off ? r.total.off + ' of the missed notes were played more than ' + r.click.tolMs + ' ms from the click.' : 'every note was within ' + r.click.tolMs + ' ms of the click.') + '</div>';
   if (r.notReached) h += '<div>You stopped after bar ' + (r.notReached.from - 1) + '. Bars ' + r.notReached.from + '–' + r.notReached.to + ' were not played and are not in the score.</div>';
   if (r.worstBars.length) h += '<div><b>Worst bars:</b> ' + r.worstBars.map(b => 'bar ' + b.bar + ' (' + b.played + ' of ' + b.total + ' right' + (b.wrong ? ', ' + b.wrong + ' wrong' : '') + (b.missed ? ', ' + b.missed + ' missed' : '') + (b.extras ? ', ' + b.extras + ' extra' : '') + ')').join(' · ') + '</div>';
   else if (r.total.total) h += '<div><b>No bar with a mistake.</b></div>';
@@ -3164,7 +3348,8 @@ function showCompare(r, what) {
   if (wrong.length) h += '<div>Wrong notes: ' + wrong.map(n => 'bar ' + n.bar + ' ' + pieceLabel(n) + ' → ' + pitchName(r.notes[n.id].playedMidi, opts.names) + octaveOf(r.notes[n.id].playedMidi)).join(' · ') + '</div>';
   if (r.tempo.bpm) h += '<div>Tempo: ♩ = ' + Math.round(r.tempo.bpm) + (r.tempo.trendPct != null && Math.abs(r.tempo.trendPct) >= 8 ? (r.tempo.trendPct > 0 ? ' · you sped up ' : ' · you slowed down ') + Math.abs(Math.round(r.tempo.trendPct)) + '% from start to end' : ' · steady') + '.</div>';
   if (r.timing.rmsMs != null) h += '<div>Timing against ' + escH(r.timing.against) + ': ' + r.timing.rmsMs + ' ms rms. Early ' + r.timing.early + ', late ' + r.timing.late + ' of ' + r.timing.judged + ' notes (more than ' + Follow.DEFAULTS.lateMs + ' ms).</div>';
-  $('cmpBox').hidden = false; $('cmpBox').innerHTML = h;
+  pz.full = h;
+  showScore(r, r.notReached ? 'Bars ' + r.firstBar + '–' + (r.notReached.from - 1) : 'RH ' + pc(r.hands.right.score) + ' · LH ' + pc(r.hands.left.score));
 }
 function compareSession(s) {
   if (!pz.piece || !s) return;
@@ -3172,19 +3357,21 @@ function compareSession(s) {
   let rhythm = null;
   try { rhythm = player.s === s ? player.rhythm : Rhythm.analyze(s, rhythmOptions(s, opts)); } catch (_) {}
   const tempo = compareTempo(s, rhythm);
-  pz.result = Follow.align(pz.piece, Follow.playedFromSession(s), { startBar: pz.startBar, bpm: tempo.bpm });
+  const played = Follow.playedFromSession(s).filter(p => s.pieceEndMs == null || p.t <= s.pieceEndMs);
+  pz.result = Follow.align(pz.piece, played, { startBar: pz.startBar, bpm: tempo.bpm, click: sessionClick(s, played) });
   pz.cmp = s;
   showCompare(pz.result, '"' + s.name + '"');
-  $('cmpBox').insertAdjacentHTML('beforeend', '<div class="hint">Tempo for the timing: ' + escH(tempo.source) + '. From bar ' + pz.startBar + '.</div>');
+  pz.full += '<div class="hint">Tempo for the timing: ' + escH(tempo.source) + '. From bar ' + pz.startBar + '.</div>';
   drawPiece();
 }
 $('cmpBtn').onclick = async () => {
   if (pz.on) stopFollow(); // Compare ends a running play-along (one tap less)
-  if (!sessions.length) { $('cmpBox').hidden = false; $('cmpBox').textContent = 'No sessions yet. Record one first.'; return; }
+  if (!sessions.length) { showScore(null, 'No recordings yet.'); scrollTo(0, 0); return; }
   const pick = sessions.find(s => s.pieceId === (pz.cur && pz.cur.id)) || sessions[0];
   const id = await ask({ title: 'Compare which session?', ok: 'Compare', value: String(pick.id), choices: sessions.map(s => ({ id: String(s.id), name: s.name + ' · ' + new Date(s.created).toLocaleDateString() })) });
   if (id == null) return;
   compareSession(sessions.find(s => String(s.id) === id));
+  scrollTo(0, 0); // the score is at the top of the page, this button is at the end
 };
 $('cmpPieceBtn').onclick = async () => {
   const s = player.s; if (!s) return;
@@ -3201,7 +3388,7 @@ let route = parseRoute(location.hash);
 const TITLES = { main: 'Piano', sessions: 'Sessions', settings: 'Settings', log: 'Log', pieces: 'Pieces' };
 function closeMenu() { $('menu').hidden = true; $('menuBtn').setAttribute('aria-expanded', 'false'); }
 function applyRoute() {
-  const prev = route.screen;
+  const prev = route.screen, prevPiece = route.piece;
   route = parseRoute(location.hash);
   for (const m of document.querySelectorAll('main[data-screen]')) m.hidden = m.dataset.screen !== route.screen;
   for (const a of document.querySelectorAll('#menu a')) {
@@ -3209,13 +3396,16 @@ function applyRoute() {
   }
   $('title').textContent = route.screen === 'pieces' && route.piece && shortLandscape() && /* round 11b P7: portrait shows the name in the piece card, the top bar says Pieces */ pz.list.find(p => String(p.id) === route.piece) ? pz.list.find(p => String(p.id) === route.piece).name : TITLES[route.screen];
   document.body.dataset.screen = route.screen;
+  if (route.screen !== 'pieces') document.body.classList.remove('piece-open');
+  showMetroCard(false); placeHead();
   closeMenu();
   if (route.screen === 'sessions' && route.folder && folders.some(f => f.id === route.folder)) { lastFolder = route.folder; localStorage.setItem('piano-folder', lastFolder); }
   renderLists();
+  if (route.screen === 'settings') showLevel();
   if (route.screen === 'log') renderLog();
   if (route.screen === 'pieces') renderPieces(); else if (pz.on) stopFollow();
   if (route.screen === 'main') { strip.key = null; render(); } // the staff has no width while hidden
-  if (prev !== route.screen || route.screen === 'sessions') window.scrollTo(0, 0);
+  if (prev !== route.screen || prevPiece !== route.piece || route.screen === 'sessions') window.scrollTo(0, 0);
 }
 window.addEventListener('hashchange', applyRoute);
 $('menuBtn').onclick = e => { e.stopPropagation(); const open = $('menu').hidden; $('menu').hidden = !open; $('menuBtn').setAttribute('aria-expanded', String(open)); };
@@ -3248,7 +3438,7 @@ for (const b of document.querySelectorAll('#namesSeg button')) b.onclick = () =>
 $('moreBtn').onclick = () => { if (player.s) { prepareSheet(player.s); $('infoDlg').showModal(); } };
 $('infoClose').onclick = () => $('infoDlg').close();
 $('moveBtn').onclick = () => { $('infoDlg').close(); if (player.s) moveSession(player.s); };
-for (const id of ['saveMid', 'saveSnd', 'saveJson', 'saveXml', 'cmpPieceBtn', 'delBtn', 'rhythmBtn']) $(id).addEventListener('click', () => { if ($('infoDlg').open) $('infoDlg').close(); });
+for (const id of ['saveMid', 'saveSnd', 'saveJson', 'saveXml', 'cmpPieceBtn', 'delBtn', 'rhythmBtn', 'renameBtn', 'allSessBtn']) $(id).addEventListener('click', () => { if ($('infoDlg').open) $('infoDlg').close(); });
 $('infoDlg').onclick = e => { if (e.target === $('infoDlg')) $('infoDlg').close(); };
 $('checkDlg').onclick = e => { if (e.target === $('checkDlg')) $('checkDlg').close(); };
 $('clearBtn').onclick = () => { liveCols = []; liveEnd = null; updateLiveBtn(); logLines.length = 0; $('log').textContent = ''; $('last').textContent = ''; render(); };
@@ -3257,12 +3447,21 @@ function placeHead() {
   const head = document.querySelector('.staffHead'), bar = document.querySelector('header.top'), fold = $('metroCtl');
   if (!$('metroCard').hidden) { if (placeHead.land !== shortLandscape()) showMetroCard(false); else placeMetroCard(); } // a turn closes the options; the soft keyboard (tempo field) does not
   placeHead.land = shortLandscape();
-  if (shortLandscape()) { if (head.parentElement !== bar) bar.insertBefore(head, $('midiBtn')); if (fold.parentElement !== bar) bar.insertBefore(fold, $('midiBtn')); }
-  else { if (head.parentElement !== $('staffCard')) $('staffCard').prepend(head); if (fold.parentElement !== $('dock')) $('dock').prepend(fold); }
+  const slot = document.body.classList.contains('piece-open') ? $('metroSlot') : null; // an open piece has the same ♩ ▾ next to Play-along
+  if (slot && fold.parentElement !== slot) slot.append(fold);
+  if (shortLandscape()) { if (head.parentElement !== bar) bar.insertBefore(head, $('midiBtn')); if (!slot && fold.parentElement !== bar) bar.insertBefore(fold, $('midiBtn')); }
+  else { if (head.parentElement !== $('staffCard')) $('staffCard').prepend(head); if (!slot && fold.parentElement !== $('dock')) $('dock').prepend(fold); }
 }
 placeHead();
 window.addEventListener('resize', () => { placeHead(); strip.key = null; render(); if (route.screen === 'pieces' && pz.piece) drawPiece(); });
 $('ver').textContent = document.querySelector('meta[name="piano-tools-version"]').content;
+for (const b of document.querySelectorAll('#levelSeg button')) b.onclick = () => { clickLevelName = b.dataset.level; localStorage.setItem('piano-click-level', clickLevelName); showLevel(); };
+function showLevel() {
+  for (const b of document.querySelectorAll('#levelSeg button')) b.setAttribute('aria-pressed', String(b.dataset.level === clickLevelName));
+  $('levelHint').textContent = 'At ' + metro.bpm + ' BPM a note may be ' + Math.round(Follow.clickTolerance(clickMs(metro.bpm, metro.meter), /\/8$/.test(metro.meter) ? 0.5 : 1, clickLevelName)) + ' ms before or after the click. Further away counts as missed.';
+}
+showLevel();
+setInterval(checkAwake, 30000); checkAwake();
 applyTheme(theme);
 updateMode();
 applyRoute();

@@ -12,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  const DEFAULTS = { chordMs: 70, miss: 1, extra: 1, wrong: 1.4, merge: 0.15, wrongRange: 7, startBar: 1, endBar: null, openEnd: false, bpm: null, firstDownbeatMs: null, lateMs: 40 };
+  const DEFAULTS = { chordMs: 70, miss: 1, extra: 1, wrong: 1.4, merge: 0.15, wrongRange: 7, startBar: 1, endBar: null, openEnd: false, bpm: null, firstDownbeatMs: null, lateMs: 40, click: null, apartMs: 500 };
   const median = a => { if (!a.length) return NaN; const s = a.slice().sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 
   function pieceEvents(piece, o) {
@@ -97,15 +97,76 @@
       if (match[ei]) lastMatched = ei;
       for (const p of r.pairs) marks.set(p.n.id, { id: p.n.id, status: p.ok ? 'played' : 'wrong', playedMidi: p.q.midi, t: p.q.t, k: p.q.k });
       for (const n of r.missed) marks.set(n.id, { id: n.id, status: 'missed' });
-      for (const q of r.extra) extras.push({ midi: q.midi, t: q.t, bar: e.bar });
+      for (const q of r.extra) extras.push({ midi: q.midi, t: q.t, k: q.k, bar: e.bar, ei });
     });
-    for (const x of extraClusters) for (const q of x.c.notes) extras.push({ midi: q.midi, t: q.t, bar: x.after >= 0 ? E[Math.min(x.after, N - 1)].bar : (E[0] ? E[0].bar : 1) });
+    for (const x of extraClusters) for (const q of x.c.notes) {
+      // The two hands (or a chord) played further apart than a cluster: this press is the note that its event still misses.
+      if (lateHand(E, marks, x.after, q, o)) { x.used = (x.used || 0) + 1; continue; }
+      extras.push({ midi: q.midi, t: q.t, k: q.k, bar: x.after >= 0 ? E[Math.min(x.after, N - 1)].bar : (E[0] ? E[0].bar : 1), ei: Math.min(x.after + 1, N - 1), between: true });
+    }
     extras.sort((a, b) => a.t - b.t);
+    for (const x of extras) { // where to draw the press: at (or just before) this place, on the staff of the nearest written note
+      const e = E[x.ei]; if (!e) continue;
+      x.posQ = e.posQ;
+      const near = E.filter(v => v.bar === e.bar).flatMap(v => v.notes).reduce((b, n) => !b || Math.abs(n.midi - x.midi) < Math.abs(b.midi - x.midi) ? n : b, null);
+      x.near = near ? near.id : null; x.hand = near ? near.hand : 'right';
+    }
+    if (o.click) judgeClick(piece, E, marks, extras, o);
     const timing = timeMap(E, marks, o);
-    let tail = 0; for (const x of extraClusters) if (x.after === iEnd - 1) tail += x.c.notes.length;
+    let tail = 0; for (const x of extraClusters) if (x.after === iEnd - 1) tail += x.c.notes.length - (x.used || 0);
     const res = summarize(piece, E, marks, extras, timing, iEnd, lastMatched, o);
     res.unmatchedTail = o.openEnd ? tail : 0; // live: presses after the last matched place (a wrong note waits here)
     return res;
+  }
+
+  function lateHand(E, marks, after, q, o) {
+    for (const ei of [after, after + 1]) {
+      const e = E[ei]; if (!e) continue;
+      const ts = e.notes.map(n => marks.get(n.id)).filter(m => m && m.t != null).map(m => m.t);
+      if (!ts.length || Math.min(...ts.map(t => Math.abs(t - q.t))) > o.apartMs) continue;
+      const n = e.notes.find(n => n.midi === q.midi && marks.has(n.id) && marks.get(n.id).status === 'missed');
+      if (n) { marks.set(n.id, { id: n.id, status: 'played', playedMidi: q.midi, t: q.t, k: q.k }); return true; }
+    }
+    return false;
+  }
+
+  // How far from the click a note may be (ms). Default: a quarter of a quarter-note beat, from 100 to 200 ms.
+  const CLICK_LEVELS = { easy: [0.35, 140, 300], normal: [0.25, 100, 200], strict: [0.15, 60, 120] };
+  function clickTolerance(stepMs, stepQ, level) {
+    const [f, lo, hi] = CLICK_LEVELS[level] || CLICK_LEVELS.normal;
+    return Math.min(0.45 * stepMs, Math.max(lo, Math.min(hi, f * stepMs / stepQ)));
+  }
+  // With a running metronome, a right note too far from the click is marked missed, with off = 'late' or 'early'.
+  // click = { stepMs, stepQ, phaseMs, level }: ms and quarters per click, and the time of any one click.
+  // The click can run for any time before you play: your first note only picks the click where the piece starts, and is never marked.
+  // After a pause, the note that came late is marked once; then the count goes on from the click you came back on.
+  function judgeClick(piece, E, marks, extras, o) {
+    const c = o.click, step = c.stepMs, qMs = step / c.stepQ, tol = clickTolerance(step, c.stepQ, c.level);
+    const q0 = piece.measures && piece.measures[1] ? piece.measures[1].startQ : 0; // a bar line is on a click, also after an upbeat
+    const pts = [];
+    E.forEach((e, ei) => {
+      const ms = e.notes.map(n => marks.get(n.id)).filter(m => m && m.t != null);
+      if (ms.length) pts.push({ ei, q: e.posQ - q0, ms, t: Math.min(...ms.map(m => m.t)) });
+    });
+    if (!pts.length) return;
+    const near = r => Math.round(r / step) * step, first = pts[0];
+    const base = c.phaseMs + near(first.t - first.q * qMs - c.phaseMs);
+    // The sound of the click reaches you a little later than its time: take that steady part (at most 60 ms) out, from the first notes.
+    const early = pts.slice(1, 9).map(p => { const r = p.t - base - p.q * qMs; return r - near(r); });
+    const lag = early.length >= 3 ? Math.max(-60, Math.min(60, median(early))) : 0;
+    let shift = 0;
+    pts.forEach((p, k) => {
+      if (!k) return;
+      const at = base + lag + p.q * qMs, prev = pts[k - 1];
+      let r = p.t - at - shift;
+      // After a skipped or repeated place, count from the nearest click: the jump itself is already marked.
+      if (p.ei !== prev.ei + 1 || extras.some(x => x.t > prev.t && x.t < p.t)) { shift += near(r); r = p.t - at - shift; }
+      for (const m of p.ms) {
+        const d = m.t - at - shift; m.clickMs = Math.round(d);
+        if (Math.abs(d) > tol && m.status === 'played') { m.status = 'missed'; m.off = d > 0 ? 'late' : 'early'; }
+      }
+      shift += near(r);
+    });
   }
 
   // Expected time of each matched event, and the tempo. The played line is cut into segments at jumps
@@ -152,13 +213,13 @@
     for (const m of marks.values()) {
       if (m.t == null) continue;
       const ei = evOf.get(m.id), ex = tm.expected.get(ei);
-      if (ex != null) { m.errorMs = Math.round((m.t - ex) * 10) / 10; if (m.status === 'played') errs.push(m.errorMs); }
+      if (ex != null) { m.errorMs = Math.round((m.t - ex) * 10) / 10; if (m.status === 'played' || m.off) errs.push(m.errorMs); }
     }
-    const blank = () => ({ total: 0, played: 0, wrong: 0, missed: 0, pct: null });
+    const blank = () => ({ total: 0, played: 0, wrong: 0, missed: 0, off: 0, extra: 0, pct: null, score: null });
     const hands = { right: blank(), left: blank() }, all = blank(), bars = new Map();
     // Bars after the last bar with a played (or wrong) note were not reached: you stopped there. They stay unmarked in the score.
     let reached = 0;
-    for (const [id, m] of marks) if (m.status !== 'missed') reached = Math.max(reached, piece.notes[id].bar);
+    for (const [id, m] of marks) if (m.status !== 'missed' || m.off) reached = Math.max(reached, piece.notes[id].bar);
     const firstBar = E.length ? E[0].bar : 1, lastBar = E.length ? E[E.length - 1].bar : 0;
     const notReached = !o.openEnd && reached && reached < lastBar ? { from: reached + 1, to: lastBar } : null;
     if (notReached) for (const [id] of marks) if (piece.notes[id].bar > reached) marks.delete(id);
@@ -166,10 +227,12 @@
     for (const n of judged) {
       const m = marks.get(n.id), h = hands[n.hand] || hands.right;
       if (!bars.has(n.bar)) bars.set(n.bar, Object.assign(blank(), { bar: n.bar, extras: 0 }));
-      for (const x of [h, all, bars.get(n.bar)]) { x.total++; x[m.status]++; }
+      for (const x of [h, all, bars.get(n.bar)]) { x.total++; x[m.status]++; if (m.off) x.off++; }
     }
-    for (const x of extras) { if (!bars.has(x.bar)) bars.set(x.bar, Object.assign(blank(), { bar: x.bar, extras: 0 })); bars.get(x.bar).extras++; }
-    const pct = x => { x.pct = x.total ? Math.round(x.played / x.total * 1000) / 10 : null; };
+    for (const x of extras) { if (!bars.has(x.bar)) bars.set(x.bar, Object.assign(blank(), { bar: x.bar, extras: 0 })); for (const b of [bars.get(x.bar), all, hands[x.hand] || hands.right]) b.extra++; bars.get(x.bar).extras++; }
+    // pct = right of the written notes. score = right of everything written or pressed: an extra press (also a wrong key
+    // that you then corrected) counts as a mistake. It is rounded down, so 100 is a run with no mistake.
+    const pct = x => { x.pct = x.total ? Math.round(x.played / x.total * 1000) / 10 : null; x.score = x.total ? Math.floor(x.played / (x.total + x.extra) * 1000 + 1e-9) / 10 : null; };
     pct(all); pct(hands.right); pct(hands.left);
     const barList = [...bars.values()].sort((a, b) => a.bar - b.bar); barList.forEach(pct);
     const badness = b => (b.total ? (b.missed + b.wrong) / b.total : 0) + b.extras * 0.1;
@@ -191,7 +254,8 @@
       tempo: { bpm: tm.qMs ? Math.round(60000 / tm.qMs * 10) / 10 : null, source: o.bpm ? 'metronome' : 'playing', curve, trendPct, segments: tm.segments || 0 },
       timing: { rmsMs: rms == null ? null : Math.round(rms), early: errs.filter(e => e < -o.lateMs).length, late: errs.filter(e => e > o.lateMs).length, judged: errs.length, against: o.bpm ? 'metronome' : 'your local tempo' },
       cursor: E.length ? { event: lastMatched + 1, posQ: lastMatched + 1 < E.length ? next.posQ : piece.lengthQ, bar: lastMatched + 1 < E.length ? next.bar : (piece.measures.length || 1), done: lastMatched + 1 >= E.length } : null,
-      events: E.length, judgedUntil: iEnd, firstBar, notReached
+      events: E.length, judgedUntil: iEnd, firstBar, notReached,
+      click: o.click ? { tolMs: Math.round(clickTolerance(o.click.stepMs, o.click.stepQ, o.click.level)) } : null
     };
   }
 
@@ -210,5 +274,5 @@
     return out;
   }
 
-  return { align, Follower, playedFromSession, pieceEvents, clustersOf, DEFAULTS };
+  return { align, Follower, clickTolerance, playedFromSession, pieceEvents, clustersOf, DEFAULTS };
 });
