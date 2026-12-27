@@ -1,5 +1,60 @@
 {
  "version": 1,
- "pieces": [],
- "updated": "2026-12-21T09:36:51.906Z"
+ "pieces": [
+  {
+   "id": "beyer-38-20261227-1225",
+   "title": "Beyer No. 38 (Child's Song)",
+   "file": "pieces/beyer-38-20261227-1225.musicxml",
+   "preview": "pieces/beyer-38-20261227-1225-reading.png",
+   "source": "beyer-38.png",
+   "added": "2026-12-27T12:25:35.566Z",
+   "key": "C major or A minor",
+   "time": "4/4",
+   "bars": 12,
+   "notes": {
+    "right": 34,
+    "left": 47
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-39-20261227-1225",
+   "title": "Beyer No. 39",
+   "file": "pieces/beyer-39-20261227-1225.musicxml",
+   "preview": "pieces/beyer-39-20261227-1225-reading.png",
+   "source": "beyer-39.png",
+   "added": "2026-12-27T12:25:35.496Z",
+   "key": "C major or A minor",
+   "time": "4/4",
+   "bars": 16,
+   "notes": {
+    "right": 35,
+    "left": 60
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-40-20261227-1225",
+   "title": "Beyer No. 40",
+   "file": "pieces/beyer-40-20261227-1225.musicxml",
+   "preview": "pieces/beyer-40-20261227-1225-reading.png",
+   "source": "beyer-40.png",
+   "added": "2026-12-27T12:25:35.421Z",
+   "key": "C major or A minor",
+   "time": "4/4",
+   "bars": 16,
+   "notes": {
+    "right": 59,
+    "left": 63
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  }
+ ],
+ "updated": "2026-12-27T12:25:35.566Z"
 }

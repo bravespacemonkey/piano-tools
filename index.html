@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261222-1900">
+<meta name="piano-tools-version" content="20261227-1227">
 <title>Piano</title>
 <style>
   :root {
@@ -864,7 +864,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261222-1900</span></footer>
+<footer class="ver">Version <span id="ver">20261227-1227</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime">REC</span></button>
@@ -1348,7 +1348,7 @@ const staffScale = (heightUnits, maxPx, cap = 1.15) => Math.max(0.6, Math.min(ca
 const STEP_LETTERS = 'CDEFGAB';
 function pieceStaffPos(n) {
   const staff = n.staff === 1 ? 'treble' : 'bass';
-  const pos = n.octave * 7 + STEP_LETTERS.indexOf(n.step) - BOTTOM_STEP[staff];
+  const pos = n.octave * 7 + STEP_LETTERS.indexOf(n.step) - BOTTOM_STEP[n.clef ? (n.clef === 'G' ? 'treble' : 'bass') : staff];
   const ledger = [];
   for (let p = -2; p >= pos; p -= 2) ledger.push(p);
   for (let p = 10; p <= pos; p += 2) ledger.push(p);
@@ -1450,10 +1450,17 @@ function el(name, attrs, parent) {
   if (parent) parent.append(e);
   return e;
 }
-function drawClefs(svg) {
+// clefs: the sign on the upper (1) and lower (2) staff. A piece can have the same clef on both.
+function drawClefs(svg, clefs = { 1: 'G', 2: 'F' }) {
+  for (const st of [1, 2]) {
+    const home = clefs[st] === 'G' ? TREBLE_BOTTOM : BASS_BOTTOM, dy = (st === 1 ? TREBLE_BOTTOM : BASS_BOTTOM) - home;
+    drawClef(el('g', { class: 'clef', 'data-sign': clefs[st], transform: `translate(0 ${dy})` }, svg), clefs[st]);
+  }
+}
+function drawClef(svg, sign) {
   const g = el('g', { fill: 'none', stroke: 'var(--fg)', 'stroke-width': 1.8, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, svg);
   // Treble clef: the curl circles the G4 line (y = 130).
-  el('path', { d: 'M27,141 C20,142 17,134 22,130 C28,125 36,131 33,139 C30,147 16,146 15,135 C14,124 26,117 30,108 C33,100 31,91 27,92 C23,93 22,103 23,112 L27,158 C28,165 20,166 19,160' }, g);
+  if (sign === 'G') { el('path', { d: 'M27,141 C20,142 17,134 22,130 C28,125 36,131 33,139 C30,147 16,146 15,135 C14,124 26,117 30,108 C33,100 31,91 27,92 C23,93 22,103 23,112 L27,158 C28,165 20,166 19,160' }, g); return; }
   // Bass clef: the dots sit around the F3 line (y = 210).
   el('path', { d: 'M15,207 C15,199 25,197 29,202 C34,209 29,224 13,234' }, g);
   const dots = el('g', { fill: 'var(--fg)' }, svg);
@@ -2838,10 +2845,11 @@ function drawPiece() {
   const lines = el('g', { stroke: 'var(--staff)', 'stroke-width': 1 }, svg);
   for (const staff of ['treble', 'bass']) for (let q = 0; q <= 8; q += 2) { const y = yOf(staff, q); el('line', { x1: 6, x2: width - 4, y1: y, y2: y }, lines); }
   el('line', { x1: 6, x2: 6, y1: yOf('treble', 8), y2: yOf('bass', 0), stroke: 'var(--staff)', 'stroke-width': 2 }, svg);
-  drawClefs(svg);
+  const clefs = p.clefs || { 1: 'G', 2: 'F' };
+  drawClefs(svg, clefs);
   // Key signature and time signature.
   const f = p.key.fifths || 0, kind = f > 0 ? 'sharp' : 'flat';
-  for (let i = 0; i < Math.abs(f); i++) for (const [staff, d] of [['treble', 0], ['bass', -2]]) {
+  for (let i = 0; i < Math.abs(f); i++) for (const [staff, d] of [['treble', clefs[1] === 'F' ? -2 : 0], ['bass', clefs[2] === 'F' ? -2 : 0]]) {
     const t = el('text', { x: 50 + i * 7, y: yOf(staff, KEY_SIG_STEPS[kind][i] + d) + 4, 'text-anchor': 'middle', 'font-size': 13, 'font-weight': 700, fill: 'var(--fg)', class: 'keysig' }, svg);
     t.textContent = f > 0 ? '♯' : '♭';
   }

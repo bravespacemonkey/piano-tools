@@ -104,7 +104,7 @@
       const ms = kids(p, 'measure');
       parts.push({ id: p.attrs.id || 'P' + (pi + 1), name: partNames[p.attrs.id] || '' });
       let div = 1, fifths = 0, beats = 4, beatType = 4, staves = 1;
-      const clefs = {};
+      const clefs = {}, clefSigns = {}; // clefSigns: every sign the staff uses
       const pm = [];
       ms.forEach((m, mi) => {
         let cur = 0, maxCur = 0, lastOnset = 0;
@@ -116,7 +116,7 @@
             const key = kid(k, 'key'); if (key) { fifths = num(key, 'fifths', 0); meas.fifths = fifths; if (firstKey == null) firstKey = { fifths, mode: txt(key, 'mode') || 'major' }; }
             const time = kid(k, 'time'); if (time) { beats = num(time, 'beats', 4); beatType = num(time, 'beat-type', 4); meas.beats = beats; meas.beatType = beatType; if (!firstTime) firstTime = { beats, beatType }; }
             staves = num(k, 'staves', staves);
-            for (const c of kids(k, 'clef')) clefs[c.attrs.number || '1'] = txt(c, 'sign') || 'G';
+            for (const c of kids(k, 'clef')) { const s = c.attrs.number || '1'; clefs[s] = txt(c, 'sign') || 'G'; (clefSigns[s] = clefSigns[s] || new Set()).add(clefs[s]); }
           } else if (k.name === 'backup') { cur -= num(k, 'duration', 0); if (cur < 0) cur = 0; }
           else if (k.name === 'forward') { cur += num(k, 'duration', 0); maxCur = Math.max(maxCur, cur); }
           else if (k.name === 'direction' || k.name === 'sound') {
@@ -169,7 +169,7 @@
         meas.beatsNow = beats; meas.beatTypeNow = beatType; meas.fifthsNow = fifths;
         pm.push(meas);
       });
-      for (let s = 1; s <= staves; s++) staffPairs.push({ key: pi + ':' + s, sign: clefs[String(s)] || (s === 1 ? 'G' : 'F') });
+      for (let s = 1; s <= staves; s++) staffPairs.push({ key: pi + ':' + s, sign: clefs[String(s)] || (s === 1 ? 'G' : 'F'), changes: !!clefSigns[String(s)] && clefSigns[String(s)].size > 1 });
       if (!measures) measures = pm.map(m => [m]); else pm.forEach((m, i) => { (measures[i] = measures[i] || []).push(m); });
     });
     // Each part staff becomes staff 1 (right hand) or staff 2 (left hand).
@@ -192,6 +192,13 @@
     const piece = build(src, staffOf, warnings);
     piece.title = title; piece.composer = creator ? creator.text.trim() : null;
     piece.parts = parts;
+    // The clef of each hand, as written (early Beyer has the treble clef in both hands). A staff that changes clef keeps the usual one.
+    piece.clefs = { 1: 'G', 2: 'F' };
+    for (const st of [1, 2]) {
+      const sps = pairs.filter(sp => staffOf[sp.key] === st), sign = sps.length ? sps[0].sign : null;
+      if ((sign === 'G' || sign === 'F') && sps.every(sp => sp.sign === sign && !sp.changes)) piece.clefs[st] = sign;
+    }
+    for (const n of piece.notes) n.clef = piece.clefs[n.staff];
     piece.key = firstKey || { fifths: 0, mode: 'major' };
     piece.time = firstTime || { beats: 4, beatType: 4 };
     piece.tempo = tempo ? { bpm: Math.round(tempo * 100) / 100, source: 'file' } : null;
