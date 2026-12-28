@@ -104,7 +104,7 @@
       const ms = kids(p, 'measure');
       parts.push({ id: p.attrs.id || 'P' + (pi + 1), name: partNames[p.attrs.id] || '' });
       let div = 1, fifths = 0, beats = 4, beatType = 4, staves = 1;
-      const clefs = {}, clefSigns = {}; // clefSigns: every sign the staff uses
+      const clefs = {}, firstClefs = {}; // the clef of each staff at this point, and at its start
       const pm = [];
       ms.forEach((m, mi) => {
         let cur = 0, maxCur = 0, lastOnset = 0;
@@ -116,7 +116,7 @@
             const key = kid(k, 'key'); if (key) { fifths = num(key, 'fifths', 0); meas.fifths = fifths; if (firstKey == null) firstKey = { fifths, mode: txt(key, 'mode') || 'major' }; }
             const time = kid(k, 'time'); if (time) { beats = num(time, 'beats', 4); beatType = num(time, 'beat-type', 4); meas.beats = beats; meas.beatType = beatType; if (!firstTime) firstTime = { beats, beatType }; }
             staves = num(k, 'staves', staves);
-            for (const c of kids(k, 'clef')) { const s = c.attrs.number || '1'; clefs[s] = txt(c, 'sign') || 'G'; (clefSigns[s] = clefSigns[s] || new Set()).add(clefs[s]); }
+            for (const c of kids(k, 'clef')) { const s = c.attrs.number || '1'; clefs[s] = txt(c, 'sign') || 'G'; firstClefs[s] = firstClefs[s] || clefs[s]; }
           } else if (k.name === 'backup') { cur -= num(k, 'duration', 0); if (cur < 0) cur = 0; }
           else if (k.name === 'forward') { cur += num(k, 'duration', 0); maxCur = Math.max(maxCur, cur); }
           else if (k.name === 'direction' || k.name === 'sound') {
@@ -160,7 +160,7 @@
             if (!shown && alter !== implied) shown = ALTER_ACC[String(alter)] || null;
             acc.set(carryKey, alter);
             const ties = kids(k, 'tie').map(t => t.attrs.type).concat(kids(kid(k, 'notations'), 'tied').map(t => t.attrs.type));
-            meas.notes.push(Object.assign(base, { step, alter, octave, midi: midiOf(step, alter, octave), acc: shown, chord, tieStart: ties.includes('start'), tieStop: ties.includes('stop') }));
+            meas.notes.push(Object.assign(base, { step, alter, octave, midi: midiOf(step, alter, octave), acc: shown, chord, tieStart: ties.includes('start'), tieStop: ties.includes('stop'), sign: clefs[String(staff)] || null }));
           }
         }
         const nominal = beats * 4 / beatType;
@@ -169,7 +169,7 @@
         meas.beatsNow = beats; meas.beatTypeNow = beatType; meas.fifthsNow = fifths;
         pm.push(meas);
       });
-      for (let s = 1; s <= staves; s++) staffPairs.push({ key: pi + ':' + s, sign: clefs[String(s)] || (s === 1 ? 'G' : 'F'), changes: !!clefSigns[String(s)] && clefSigns[String(s)].size > 1 });
+      for (let s = 1; s <= staves; s++) staffPairs.push({ key: pi + ':' + s, sign: firstClefs[String(s)] || (s === 1 ? 'G' : 'F') });
       if (!measures) measures = pm.map(m => [m]); else pm.forEach((m, i) => { (measures[i] = measures[i] || []).push(m); });
     });
     // Each part staff becomes staff 1 (right hand) or staff 2 (left hand).
@@ -192,13 +192,24 @@
     const piece = build(src, staffOf, warnings);
     piece.title = title; piece.composer = creator ? creator.text.trim() : null;
     piece.parts = parts;
-    // The clef of each hand, as written (early Beyer has the treble clef in both hands). A staff that changes clef keeps the usual one.
-    piece.clefs = { 1: 'G', 2: 'F' };
+    // The clef of each hand, as written (early Beyer has the treble clef in both hands). piece.clefs = the clef at the start.
+    // A staff can change clef: each note has its own clef, and piece.clefChanges lists { staff, posQ, sign } in playing order.
+    piece.clefs = { 1: 'G', 2: 'F' }; piece.clefChanges = [];
     for (const st of [1, 2]) {
-      const sps = pairs.filter(sp => staffOf[sp.key] === st), sign = sps.length ? sps[0].sign : null;
-      if ((sign === 'G' || sign === 'F') && sps.every(sp => sp.sign === sign && !sp.changes)) piece.clefs[st] = sign;
+      const ns = piece.notes.filter(n => n.staff === st), sps = pairs.filter(sp => staffOf[sp.key] === st);
+      const plain = sps.length === 1 && ns.every(n => n.sign === 'G' || n.sign === 'F'); // two staves in one hand, or another clef: the usual one
+      if (plain && ns.length) piece.clefs[st] = ns[0].sign;
+      else if (plain && (sps[0].sign === 'G' || sps[0].sign === 'F')) piece.clefs[st] = sps[0].sign;
+      let now = piece.clefs[st];
+      for (const n of ns) {
+        n.clef = plain ? n.sign : piece.clefs[st];
+        if (n.clef === now) continue;
+        now = n.clef;
+        const first = ns.find(x => x.bar === n.bar) === n, bar = piece.measures[n.bar - 1]; // a change before the first note of a bar stands at the bar line
+        piece.clefChanges.push({ staff: st, posQ: first ? bar.startQ : n.posQ, sign: now });
+      }
     }
-    for (const n of piece.notes) n.clef = piece.clefs[n.staff];
+    for (const n of piece.notes) delete n.sign;
     piece.key = firstKey || { fifths: 0, mode: 'major' };
     piece.time = firstTime || { beats: 4, beatType: 4 };
     piece.tempo = tempo ? { bpm: Math.round(tempo * 100) / 100, source: 'file' } : null;
@@ -240,7 +251,7 @@
       measures.push({ index: bi, bar: bi + 1, number: m.number, src: si, startQ: q, lenQ: m.lenQ, beats: m.beats, beatType: m.beatType, fifths: m.fifths, repeatOf: order.indexOf(si) < bi ? order.indexOf(si) : null });
       const beatQ = 4 / m.beatType;
       for (const n of m.notes) notes.push({ staff: staffOf[n.staffKey] || 1, voice: n.voice, measure: bi, bar: bi + 1, posQ: q + n.offQ, beat: 1 + n.offQ / beatQ, durQ: n.durQ,
-        midi: n.midi, step: n.step, alter: n.alter, octave: n.octave, acc: n.acc, type: n.type, dots: n.dots, tieStart: n.tieStart, tieStop: n.tieStop });
+        midi: n.midi, step: n.step, alter: n.alter, octave: n.octave, acc: n.acc, sign: n.sign, type: n.type, dots: n.dots, tieStart: n.tieStart, tieStop: n.tieStop });
       for (const r of m.rests) rests.push({ staff: staffOf[r.staffKey] || 1, voice: r.voice, measure: bi, bar: bi + 1, posQ: q + r.offQ, durQ: r.durQ, type: r.type, dots: r.dots });
       q += m.lenQ;
     });

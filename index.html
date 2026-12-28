@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
-<meta name="piano-tools-version" content="20261227-2005">
+<meta name="piano-tools-version" content="20261228-1430">
 <title>Piano</title>
 <style>
   :root {
@@ -969,7 +969,7 @@
   </section>
 </main>
 
-<footer class="ver">Version <span id="ver">20261227-2005</span></footer>
+<footer class="ver">Version <span id="ver">20261228-1430</span></footer>
 
 <div id="fabDock" class="fabDock" aria-hidden="true"></div>
 <button id="fab" class="fab" aria-label="Record"><span class="ic"></span><span id="fabTime"></span></button>
@@ -1479,10 +1479,11 @@ function pieceLayout(piece, zoom = 1) {
   const starts = new Set(piece.measures.map(m => m.startQ.toFixed(4)));
   for (const m of piece.measures) add(m.startQ, false);
   const list = [...onsets.values()].sort((a, b) => a.q - b.q);
-  const xs = new Map(), bars = [];
+  const xs = new Map(), bars = [], clefX = new Map(), clefAt = new Set((piece.clefChanges || []).map(c => c.posQ.toFixed(4)));
   let x = x0, prevQ = null;
   for (const o of list) {
     if (prevQ != null) x += Math.max(18, (o.q - prevQ) * 26) * zoom;
+    if (clefAt.has(o.q.toFixed(4)) && prevQ != null) { clefX.set(o.q.toFixed(4), x - 6 * zoom); x += 22 * zoom; } // a small clef before the bar line
     if (starts.has(o.q.toFixed(4)) && prevQ != null) { bars.push({ q: o.q, x: x - 6 * zoom }); x += 8 * zoom; }
     if (o.acc) x += 7;
     xs.set(o.q.toFixed(4), x);
@@ -1490,7 +1491,7 @@ function pieceLayout(piece, zoom = 1) {
   }
   const last = list.length ? list[list.length - 1].q : 0;
   const width = x + Math.max(30, (piece.lengthQ - last) * 26 * zoom) + 10;
-  return { xs, x0, bars, width, xOf: q => { const v = xs.get(q.toFixed(4)); if (v != null) return v; let lo = null, hi = null; for (const o of list) { if (o.q <= q) lo = o; else { hi = o; break; } } if (!lo) return x0; if (!hi) return xs.get(lo.q.toFixed(4)) + (q - lo.q) * 26 * zoom; const a = xs.get(lo.q.toFixed(4)), b = xs.get(hi.q.toFixed(4)); return a + (b - a) * (q - lo.q) / (hi.q - lo.q); } };
+  return { xs, x0, bars, clefX, width, xOf: q => { const v = xs.get(q.toFixed(4)); if (v != null) return v; let lo = null, hi = null; for (const o of list) { if (o.q <= q) lo = o; else { hi = o; break; } } if (!lo) return x0; if (!hi) return xs.get(lo.q.toFixed(4)) + (q - lo.q) * 26 * zoom; const a = xs.get(lo.q.toFixed(4)), b = xs.get(hi.q.toFixed(4)); return a + (b - a) * (q - lo.q) / (hi.q - lo.q); } };
 }
 // OMR warnings (photo2musicxml.py) in plain words. Staff 1 is the right hand, staff 2 the left hand. Other texts stay as they are.
 function omrWarningText(w) {
@@ -2982,6 +2983,13 @@ function drawPiece() {
   el('line', { x1: 6, x2: 6, y1: yOf('treble', 8), y2: yOf('bass', 0), stroke: 'var(--staff)', 'stroke-width': 2 }, svg);
   const clefs = p.clefs || { 1: 'G', 2: 'F' };
   drawClefs(svg, clefs);
+  // A clef change: a small clef before the bar line (or before the note, inside a bar).
+  for (const c of p.clefChanges || []) {
+    const x = L.clefX.get(c.posQ.toFixed(4)); if (x == null) continue;
+    const home = c.sign === 'G' ? TREBLE_BOTTOM : BASS_BOTTOM, to = c.staff === 1 ? TREBLE_BOTTOM : BASS_BOTTOM, k = 0.72;
+    const ref = home - (c.sign === 'G' ? 2 : 6) * STEP, refTo = ref + to - home; // the line the clef names (G4 or F3) stays on its place
+    drawClef(el('g', { class: 'clefChange', 'data-sign': c.sign, 'data-q': c.posQ, transform: `translate(${x - 13 * k} ${refTo - ref * k}) scale(${k})` }, svg), c.sign);
+  }
   // Key signature and time signature.
   const f = p.key.fifths || 0, kind = f > 0 ? 'sharp' : 'flat';
   for (let i = 0; i < Math.abs(f); i++) for (const [staff, d] of [['treble', clefs[1] === 'F' ? -2 : 0], ['bass', clefs[2] === 'F' ? -2 : 0]]) {

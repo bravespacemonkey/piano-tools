@@ -54,7 +54,367 @@
    "warnings": [],
    "retake": false,
    "summary": "piece.json"
+  },
+  {
+   "id": "beyer-41-20261228-1426",
+   "title": "Beyer No. 41",
+   "file": "pieces/beyer-41-20261228-1426.musicxml",
+   "preview": "pieces/beyer-41-20261228-1426-reading.png",
+   "source": "beyer-41.png",
+   "added": "2026-12-28T14:26:02.962Z",
+   "key": "C major or A minor",
+   "time": "4/4",
+   "bars": 20,
+   "notes": {
+    "right": 74,
+    "left": 74
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-42-20261228-1426",
+   "title": "Beyer No. 42",
+   "file": "pieces/beyer-42-20261228-1426.musicxml",
+   "preview": "pieces/beyer-42-20261228-1426-reading.png",
+   "source": "beyer-42.png",
+   "added": "2026-12-28T14:26:02.904Z",
+   "key": "C major or A minor",
+   "time": "3/4",
+   "bars": 16,
+   "notes": {
+    "right": 40,
+    "left": 40
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-43-20261228-1426",
+   "title": "Beyer No. 43",
+   "file": "pieces/beyer-43-20261228-1426.musicxml",
+   "preview": "pieces/beyer-43-20261228-1426-reading.png",
+   "source": "beyer-43.png",
+   "added": "2026-12-28T14:26:02.848Z",
+   "key": "C major or A minor",
+   "time": "4/4",
+   "bars": 16,
+   "notes": {
+    "right": 49,
+    "left": 49
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-44-20261228-1426",
+   "title": "Beyer No. 44",
+   "file": "pieces/beyer-44-20261228-1426.musicxml",
+   "preview": "pieces/beyer-44-20261228-1426-reading.png",
+   "source": "beyer-44.png",
+   "added": "2026-12-28T14:26:02.792Z",
+   "key": "C major or A minor",
+   "time": "4/4",
+   "bars": 38,
+   "notes": {
+    "right": 97,
+    "left": 97
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-45-20261228-1426",
+   "title": "Beyer No. 45",
+   "file": "pieces/beyer-45-20261228-1426.musicxml",
+   "preview": "pieces/beyer-45-20261228-1426-reading.png",
+   "source": "beyer-45.png",
+   "added": "2026-12-28T14:26:02.729Z",
+   "key": "C major or A minor",
+   "time": "4/4",
+   "bars": 16,
+   "notes": {
+    "right": 95,
+    "left": 95
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-46-20261228-1426",
+   "title": "Beyer No. 46",
+   "file": "pieces/beyer-46-20261228-1426.musicxml",
+   "preview": "pieces/beyer-46-20261228-1426-reading.png",
+   "source": "beyer-46.png",
+   "added": "2026-12-28T14:26:02.672Z",
+   "key": "C major or A minor",
+   "time": "4/4",
+   "bars": 17,
+   "notes": {
+    "right": 103,
+    "left": 68
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-47-20261228-1426",
+   "title": "Beyer No. 47 (Child's Song)",
+   "file": "pieces/beyer-47-20261228-1426.musicxml",
+   "preview": "pieces/beyer-47-20261228-1426-reading.png",
+   "source": "beyer-47.png",
+   "added": "2026-12-28T14:26:02.605Z",
+   "key": "C major or A minor",
+   "time": "3/4",
+   "bars": 12,
+   "notes": {
+    "right": 30,
+    "left": 68
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-48-20261228-1426",
+   "title": "Beyer No. 48",
+   "file": "pieces/beyer-48-20261228-1426.musicxml",
+   "preview": "pieces/beyer-48-20261228-1426-reading.png",
+   "source": "beyer-48.png",
+   "added": "2026-12-28T14:26:02.544Z",
+   "key": "C major or A minor",
+   "time": "3/4",
+   "bars": 17,
+   "notes": {
+    "right": 41,
+    "left": 49
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-49-20261228-1426",
+   "title": "Beyer No. 49 (Folk Song)",
+   "file": "pieces/beyer-49-20261228-1426.musicxml",
+   "preview": "pieces/beyer-49-20261228-1426-reading.png",
+   "source": "beyer-49.png",
+   "added": "2026-12-28T14:26:02.484Z",
+   "key": "C major or A minor",
+   "time": "3/4",
+   "bars": 17,
+   "notes": {
+    "right": 50,
+    "left": 49
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-50-20261228-1426",
+   "title": "Beyer No. 50",
+   "file": "pieces/beyer-50-20261228-1426.musicxml",
+   "preview": "pieces/beyer-50-20261228-1426-reading.png",
+   "source": "beyer-50.png",
+   "added": "2026-12-28T14:26:02.425Z",
+   "key": "C major or A minor",
+   "time": "3/4",
+   "bars": 20,
+   "notes": {
+    "right": 106,
+    "left": 71
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-51-20261228-1426",
+   "title": "Beyer No. 51",
+   "file": "pieces/beyer-51-20261228-1426.musicxml",
+   "preview": "pieces/beyer-51-20261228-1426-reading.png",
+   "source": "beyer-51.png",
+   "added": "2026-12-28T14:26:02.366Z",
+   "key": "C major or A minor",
+   "time": "4/4",
+   "bars": 13,
+   "notes": {
+    "right": 75,
+    "left": 58
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-52-20261228-1426",
+   "title": "Beyer No. 52",
+   "file": "pieces/beyer-52-20261228-1426.musicxml",
+   "preview": "pieces/beyer-52-20261228-1426-reading.png",
+   "source": "beyer-52.png",
+   "added": "2026-12-28T14:26:02.309Z",
+   "key": "C major or A minor",
+   "time": "6/8",
+   "bars": 17,
+   "notes": {
+    "right": 51,
+    "left": 100
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-53-20261228-1426",
+   "title": "Beyer No. 53",
+   "file": "pieces/beyer-53-20261228-1426.musicxml",
+   "preview": "pieces/beyer-53-20261228-1426-reading.png",
+   "source": "beyer-53.png",
+   "added": "2026-12-28T14:26:02.249Z",
+   "key": "C major or A minor",
+   "time": "2/4",
+   "bars": 8,
+   "notes": {
+    "right": 23,
+    "left": 19
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-54-20261228-1426",
+   "title": "Beyer No. 54",
+   "file": "pieces/beyer-54-20261228-1426.musicxml",
+   "preview": "pieces/beyer-54-20261228-1426-reading.png",
+   "source": "beyer-54.png",
+   "added": "2026-12-28T14:26:02.194Z",
+   "key": "C major or A minor",
+   "time": "2/4",
+   "bars": 8,
+   "notes": {
+    "right": 10,
+    "left": 22
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-55-20261228-1426",
+   "title": "Beyer No. 55",
+   "file": "pieces/beyer-55-20261228-1426.musicxml",
+   "preview": "pieces/beyer-55-20261228-1426-reading.png",
+   "source": "beyer-55.png",
+   "added": "2026-12-28T14:26:02.139Z",
+   "key": "C major or A minor",
+   "time": "4/4",
+   "bars": 20,
+   "notes": {
+    "right": 78,
+    "left": 143
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-56-20261228-1426",
+   "title": "Beyer No. 56",
+   "file": "pieces/beyer-56-20261228-1426.musicxml",
+   "preview": "pieces/beyer-56-20261228-1426-reading.png",
+   "source": "beyer-56.png",
+   "added": "2026-12-28T14:26:02.081Z",
+   "key": "C major or A minor",
+   "time": "3/4",
+   "bars": 16,
+   "notes": {
+    "right": 66,
+    "left": 62
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-57-20261228-1426",
+   "title": "Beyer No. 57",
+   "file": "pieces/beyer-57-20261228-1426.musicxml",
+   "preview": "pieces/beyer-57-20261228-1426-reading.png",
+   "source": "beyer-57.png",
+   "added": "2026-12-28T14:26:02.025Z",
+   "key": "C major or A minor",
+   "time": "3/4",
+   "bars": 16,
+   "notes": {
+    "right": 51,
+    "left": 50
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-58-20261228-1426",
+   "title": "Beyer No. 58 (Evening Song)",
+   "file": "pieces/beyer-58-20261228-1426.musicxml",
+   "preview": "pieces/beyer-58-20261228-1426-reading.png",
+   "source": "beyer-58.png",
+   "added": "2026-12-28T14:26:01.968Z",
+   "key": "C major or A minor",
+   "time": "4/4",
+   "bars": 13,
+   "notes": {
+    "right": 42,
+    "left": 56
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-59-20261228-1426",
+   "title": "Beyer No. 59",
+   "file": "pieces/beyer-59-20261228-1426.musicxml",
+   "preview": "pieces/beyer-59-20261228-1426-reading.png",
+   "source": "beyer-59.png",
+   "added": "2026-12-28T14:26:01.910Z",
+   "key": "C major or A minor",
+   "time": "3/8",
+   "bars": 32,
+   "notes": {
+    "right": 71,
+    "left": 84
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
+  },
+  {
+   "id": "beyer-60-20261228-1426",
+   "title": "Beyer No. 60",
+   "file": "pieces/beyer-60-20261228-1426.musicxml",
+   "preview": "pieces/beyer-60-20261228-1426-reading.png",
+   "source": "beyer-60.png",
+   "added": "2026-12-28T14:26:01.848Z",
+   "key": "C major or A minor",
+   "time": "3/4",
+   "bars": 24,
+   "notes": {
+    "right": 75,
+    "left": 75
+   },
+   "warnings": [],
+   "retake": false,
+   "summary": "piece.json"
   }
  ],
- "updated": "2026-12-27T12:25:35.566Z"
+ "updated": "2026-12-28T14:26:02.963Z"
 }
